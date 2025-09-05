@@ -11,6 +11,10 @@ app.get('/', (req, res) => {
     res.send('Hello World!');
 });
 
+import userRoutes from './routes/user.js'
+
+app.use('/api', userRoutes)
+
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
     connectDb();
