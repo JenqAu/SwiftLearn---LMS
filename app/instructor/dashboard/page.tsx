@@ -1,0 +1,40 @@
+"use client"
+
+import { useState } from "react"
+import { MyCourses } from "@/components/instructor/my-courses"
+import { RouteGuard } from "@/components/auth/route-guard"
+import { InstructorSidebar } from "@/components/instructor/instructor-sidebar"
+import { useAuth } from "@/lib/auth-context"
+
+function InstructorDashboardContent() {
+  const { user } = useAuth()
+  const [activeTab, setActiveTab] = useState("my-courses")
+
+  return (
+    <div className="min-h-screen bg-background flex">
+      <InstructorSidebar activeTab={activeTab} onTabChange={setActiveTab} />
+
+      <div className="flex-1">
+        <div className="container mx-auto px-4 py-8">
+          {/* Header */}
+          <div className="mb-8">
+            <h1 className="font-heading text-4xl font-bold text-foreground mb-2">
+              Welcome back, {user?.name?.split(" ")[0] || "Instructor"}
+            </h1>
+            <p className="text-lg text-muted-foreground">{user?.title || "Instructor Portal"}</p>
+          </div>
+
+          {activeTab === "my-courses" && <MyCourses />}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function InstructorDashboard() {
+  return (
+    <RouteGuard allowedRoles={["instructor"]}>
+      <InstructorDashboardContent />
+    </RouteGuard>
+  )
+}
