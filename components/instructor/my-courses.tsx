@@ -1,0 +1,148 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Plus, Users, Clock } from "lucide-react"
+import { CreateCourseModal } from "./create-course-modal"
+import { useEnrollment } from "@/lib/enrollment-context"
+import { useAuth } from "@/lib/auth-context"
+
+export function MyCourses() {
+  const { user } = useAuth()
+  const [courses, setCourses] = useState([])
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const { addNewCourse, instructorCourses, addInstructorCourse } = useEnrollment()
+
+  useEffect(() => {
+    if (user?.id && instructorCourses[user.id]) {
+      setCourses(instructorCourses[user.id])
+    } else {
+      setCourses([])
+    }
+  }, [user?.id, instructorCourses])
+
+  const handleCreateCourse = (courseData: {
+    title: string
+    description: string
+    credits: number
+  }) => {
+    const newCourse = {
+      id: `course-${Date.now()}`,
+      ...courseData,
+      students: 0,
+      status: "Draft" as const,
+      duration: "12 weeks",
+      createdAt: new Date().toISOString().split("T")[0],
+    }
+
+    const updatedCourses = [...courses, newCourse]
+    setCourses(updatedCourses)
+
+    if (user?.id) {
+      addInstructorCourse(user.id, newCourse)
+    }
+
+    const availableCourse = {
+      id: newCourse.id,
+      title: newCourse.title,
+      description: newCourse.description,
+      instructor: user?.name || "Instructor",
+      credits: newCourse.credits,
+      duration: newCourse.duration,
+      students: 0,
+      rating: 4.5,
+      difficulty: "Beginner",
+      category: "General",
+    }
+
+    addNewCourse(availableCourse)
+    setIsCreateModalOpen(false)
+  }
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "Active":
+        return "bg-green-100 text-green-800"
+      case "Draft":
+        return "bg-yellow-100 text-yellow-800"
+      default:
+        return "bg-gray-100 text-gray-800"
+    }
+  }
+
+  return (
+    <div className="p-6">
+      <div className="flex items-center justify-between mb-8">
+        <div>
+          <h2 className="font-heading text-2xl font-bold text-foreground mb-2">My Courses</h2>
+          <p className="text-muted-foreground">Manage your courses and create new learning experiences</p>
+        </div>
+        <Button onClick={() => setIsCreateModalOpen(true)} className="flex items-center gap-2">
+          <Plus className="w-4 h-4" />
+          Create Course
+        </Button>
+      </div>
+
+      {/* Courses Grid */}
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {courses.map((course) => (
+          <Card key={course.id} className="hover:shadow-lg transition-shadow">
+            <CardHeader>
+              <div className="flex items-start justify-between">
+                <div className="flex-1">
+                  <CardTitle className="font-heading text-lg leading-tight mb-2">{course.title}</CardTitle>
+                  <CardDescription className="text-sm line-clamp-2">{course.description}</CardDescription>
+                </div>
+                <Badge className={getStatusColor(course.status)}>{course.status}</Badge>
+              </div>
+            </CardHeader>
+
+            <CardContent>
+              <div className="space-y-4">
+                {/* Course Details */}
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Users className="w-4 h-4" />
+                    <span>{course.students} students</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Clock className="w-4 h-4" />
+                    <span>{course.duration}</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium text-primary">{course.credits} credits</span>
+                  <span className="text-xs text-muted-foreground">
+                    Created {new Date(course.createdAt).toLocaleDateString()}
+                  </span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+
+        {/* Create Course Card */}
+        <Card
+          className="border-dashed border-2 hover:border-primary/50 cursor-pointer transition-colors"
+          onClick={() => setIsCreateModalOpen(true)}
+        >
+          <CardContent className="flex flex-col items-center justify-center h-full min-h-[300px] text-center">
+            <Plus className="w-12 h-12 text-muted-foreground mb-4" />
+            <CardTitle className="font-heading text-lg mb-2">Create New Course</CardTitle>
+            <CardDescription>Start building a new learning experience for your students</CardDescription>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Create Course Modal */}
+      <CreateCourseModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onSubmit={handleCreateCourse}
+      />
+    </div>
+  )
+}
