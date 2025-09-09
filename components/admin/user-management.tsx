@@ -99,7 +99,6 @@ export function UserManagement() {
     email: string
   }) => {
     console.log("Creating instructor:", instructorData)
-    // TODO: Implement actual instructor creation
     setIsCreateModalOpen(false)
   }
 
