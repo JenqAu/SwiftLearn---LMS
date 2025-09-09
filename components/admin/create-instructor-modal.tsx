@@ -135,10 +135,7 @@ export function CreateInstructorModal({ isOpen, onClose, onSubmit }: CreateInstr
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="mr">Mr</SelectItem>
-                  <SelectItem value="mrs">Mrs</SelectItem>
                   <SelectItem value="ms">Ms</SelectItem>
-                  <SelectItem value="dr">Dr</SelectItem>
-                  <SelectItem value="prof">Prof</SelectItem>
                 </SelectContent>
               </Select>
             </div>

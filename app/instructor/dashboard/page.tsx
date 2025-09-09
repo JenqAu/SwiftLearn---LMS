@@ -19,9 +19,8 @@ function InstructorDashboardContent() {
           {/* Header */}
           <div className="mb-8">
             <h1 className="font-heading text-4xl font-bold text-foreground mb-2">
-              Welcome back, {user?.name?.split(" ")[0] || "Instructor"}
+              Welcome back, {user?.firstName?.split(" ")[0] || "Instructor"}
             </h1>
-            <p className="text-lg text-muted-foreground">{user?.title || "Instructor Portal"}</p>
           </div>
 
           {activeTab === "my-courses" && <MyCourses />}

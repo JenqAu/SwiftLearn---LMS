@@ -10,6 +10,7 @@ interface User {
   lastName: string
   title: string
   role: "student" | "instructor" | "admin"
+  password?: string // added password field
 }
 
 interface AuthContextType {
@@ -40,21 +41,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [instructors, setInstructors] = useState<User[]>([])
+  const [students, setStudents] = useState<User[]>([]) // store students
 
   useEffect(() => {
-    // Check for existing session on mount
     const checkAuth = async () => {
       try {
-        // TODO: Replace with actual auth check
         const savedUser = localStorage.getItem("swiftlearn_user")
-        if (savedUser) {
-          setUser(JSON.parse(savedUser))
-        }
+        if (savedUser) setUser(JSON.parse(savedUser))
 
         const savedInstructors = localStorage.getItem("swiftlearn_instructors")
-        if (savedInstructors) {
-          setInstructors(JSON.parse(savedInstructors))
-        }
+        if (savedInstructors) setInstructors(JSON.parse(savedInstructors))
+
+        const savedStudents = localStorage.getItem("swiftlearn_students")
+        if (savedStudents) setStudents(JSON.parse(savedStudents))
       } catch (error) {
         console.error("Auth check failed:", error)
       } finally {
@@ -66,57 +65,73 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const login = async (email: string, password: string) => {
-    setIsLoading(true)
-    try {
-      // TODO: Replace with actual API call
-      await new Promise((resolve) => setTimeout(resolve, 1000))
+  setIsLoading(true)
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 500))
 
-      const existingInstructor = instructors.find((inst) => inst.email === email)
-      if (existingInstructor) {
-        setUser(existingInstructor)
-        localStorage.setItem("swiftlearn_user", JSON.stringify(existingInstructor))
-        return
+    // Check student accounts first
+    const existingStudent = students.find((stu) => stu.email === email)
+    if (existingStudent) {
+      if (existingStudent.password !== password) {
+        throw new Error("Incorrect password") // wrong password
       }
-
-      // Mock user data based on email
-      let mockUser: User
-      if (email.includes("admin")) {
-        mockUser = {
-          id: "admin-1",
-          email,
-          firstName: "Admin",
-          lastName: "User",
-          title: "Mr",
-          role: "admin",
-        }
-      } else if (email.includes("instructor") || email.includes("teacher")) {
-        mockUser = {
-          id: "instructor-1",
-          email,
-          firstName: "Sarah",
-          lastName: "Johnson",
-          title: "Dr",
-          role: "instructor",
-        }
-      } else {
-        mockUser = {
-          id: "student-1",
-          email,
-          firstName: "John",
-          lastName: "Doe",
-          title: "Mr",
-          role: "student",
-        }
-      }
-
-      setUser(mockUser)
-      localStorage.setItem("swiftlearn_user", JSON.stringify(mockUser))
-    } catch (error) {
-      throw new Error("Login failed")
-    } finally {
-      setIsLoading(false)
+      setUser(existingStudent)
+      localStorage.setItem("swiftlearn_user", JSON.stringify(existingStudent))
+      return
     }
+
+    // Check instructor accounts
+    const existingInstructor = instructors.find((inst) => inst.email === email)
+    if (existingInstructor) {
+      if (existingInstructor.password !== password) {
+        throw new Error("Incorrect password")
+      }
+      setUser(existingInstructor)
+      localStorage.setItem("swiftlearn_user", JSON.stringify(existingInstructor))
+      return
+    }
+
+    // Demo/mock accounts (can use ANY password)
+    let mockUser: User
+    if (email.includes("admin")) {
+      mockUser = {
+        id: "admin-1",
+        email,
+        firstName: "Admin",
+        lastName: "User",
+        title: "Mr",
+        role: "admin",
+      }
+    } else if (email.includes("instructor") || email.includes("teacher")) {
+      mockUser = {
+        id: "instructor-1",
+        email,
+        firstName: "Sarah",
+        lastName: "Johnson",
+        title: "Dr",
+        role: "instructor",
+      }
+    } else {
+      mockUser = {
+        id: "student-1",
+        email,
+        firstName: "John",
+        lastName: "Doe",
+        title: "Mr",
+        role: "student",
+      }
+    }
+
+    
+    setUser(mockUser)
+    localStorage.setItem("swiftlearn_user", JSON.stringify(mockUser))
+  } catch (error) {
+    throw error
+  } finally {
+    setIsLoading(false)
   }
+}
+
 
   const signup = async (userData: {
     title: string
@@ -127,10 +142,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }) => {
     setIsLoading(true)
     try {
-      // TODO: Replace with actual API call
-      await new Promise((resolve) => setTimeout(resolve, 1000))
+      await new Promise((resolve) => setTimeout(resolve, 500))
 
-      // Create new user (students only for signup)
       const newUser: User = {
         id: `student-${Date.now()}`,
         email: userData.email,
@@ -138,7 +151,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         lastName: userData.lastName,
         title: userData.title,
         role: "student",
+        password: userData.password, 
       }
+
+      const updatedStudents = [...students, newUser]
+      setStudents(updatedStudents)
+      localStorage.setItem("swiftlearn_students", JSON.stringify(updatedStudents))
 
       setUser(newUser)
       localStorage.setItem("swiftlearn_user", JSON.stringify(newUser))
@@ -163,6 +181,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       lastName: instructorData.lastName,
       title: instructorData.title,
       role: "instructor",
+      password: instructorData.password, 
     }
 
     const updatedInstructors = [...instructors, newInstructor]

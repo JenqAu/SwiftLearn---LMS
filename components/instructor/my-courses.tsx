@@ -48,7 +48,7 @@ export function MyCourses() {
       id: newCourse.id,
       title: newCourse.title,
       description: newCourse.description,
-      instructor: user?.name || "Instructor",
+      instructor: user?.lastName || "Instructor",
       credits: newCourse.credits,
       duration: newCourse.duration,
       students: 0,
