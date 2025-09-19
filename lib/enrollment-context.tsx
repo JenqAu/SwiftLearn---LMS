@@ -2,6 +2,7 @@
 
 import type React from "react"
 import { createContext, useContext, useState, useEffect } from "react"
+import { useAuth } from "./auth-context" // adjust path as needed
 
 interface Course {
   id: string
@@ -50,6 +51,7 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
   const [enrolledCourses, setEnrolledCourses] = useState<EnrolledCourse[]>([])
   const [availableCourses, setAvailableCourses] = useState<Course[]>([])
   const [instructorCourses, setInstructorCourses] = useState<Record<string, InstructorCourse[]>>({})
+  const { user } = useAuth()
 
   useEffect(() => {
     async function fetchCourses() {
@@ -67,12 +69,14 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
     fetchEnrolledCourses()
 
     async function fetchInstructorCourses() {
-      const res = await fetch("/api/instructor-courses")
-      const data = await res.json()
-      setInstructorCourses(data)
+      if (user?.role === "instructor") {
+        const res = await fetch(`/api/instructor-courses?instructor=${user.email}`)
+        const data = await res.json()
+        setInstructorCourses({ [user.email]: data })
+      }
     }
     fetchInstructorCourses()
-  }, [])
+  }, [user])
 
   const enrollInCourses = async (courseIds: string[]) => {
     // Example: enroll in the first course in the array
@@ -99,16 +103,16 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
     setAvailableCourses((prev) => [...prev, newCourse])
   }
 
-  const addInstructorCourse = async (instructorId: string, course: InstructorCourse) => {
+  const addInstructorCourse = async (instructorEmail: string, course: InstructorCourse) => {
     const res = await fetch("/api/instructor-courses", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(course),
+      body: JSON.stringify({ ...course, instructor: instructorEmail }),
     })
     const newInstructorCourse = await res.json()
     setInstructorCourses((prev) => ({
       ...prev,
-      [instructorId]: [...(prev[instructorId] || []), newInstructorCourse],
+      [instructorEmail]: [...(prev[instructorEmail] || []), newInstructorCourse],
     }))
   }
 
