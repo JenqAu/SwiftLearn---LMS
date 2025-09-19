@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { createContext, useContext, useState } from "react"
+import { useState, useEffect, createContext, useContext } from "react"
 
 interface User {
   id: string
@@ -42,9 +42,55 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(false)
   const [instructors, setInstructors] = useState<User[]>([])
 
+  useEffect(() => {
+    async function fetchInstructors() {
+      const res = await fetch("/api/users?role=instructor")
+      const data = await res.json()
+      setInstructors(data)
+    }
+    fetchInstructors()
+  }, [])
+
   const login = async (email: string, password: string) => {
     setIsLoading(true)
     try {
+      let mockUser: User | null = null
+
+      if (email === "admin@swiftlearn.edu") {
+        mockUser = {
+          id: "admin-1",
+          email,
+          firstName: "Admin",
+          lastName: "User",
+          title: "Mr",
+          role: "admin",
+        }
+      } else if (email === "instructor@swiftlearn.edu") {
+        mockUser = {
+          id: "instructor-1",
+          email,
+          firstName: "Sarah",
+          lastName: "Johnson",
+          title: "Dr",
+          role: "instructor",
+        }
+      } else if (email === "student@example.com") {
+        mockUser = {
+          id: "student-1",
+          email,
+          firstName: "John",
+          lastName: "Doe",
+          title: "Mr",
+          role: "student",
+        }
+      }
+
+      if (mockUser) {
+        setUser(mockUser)
+        return
+      }
+
+      // Real user logic (MongoDB)
       const res = await fetch("/api/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
