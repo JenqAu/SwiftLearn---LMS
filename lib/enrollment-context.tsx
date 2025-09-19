@@ -53,30 +53,23 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
   const [instructorCourses, setInstructorCourses] = useState<Record<string, InstructorCourse[]>>({})
   const { user } = useAuth()
 
+  const normalize = (s?: string) => s?.trim().toLowerCase() ?? ""
+
   useEffect(() => {
-    async function fetchCourses() {
-      const res = await fetch("/api/courses")
-      const data = await res.json()
-      setAvailableCourses(data)
-    }
-    fetchCourses()
-
-    async function fetchEnrolledCourses() {
-      const res = await fetch("/api/enrolled-courses")
-      const data = await res.json()
-      setEnrolledCourses(data)
-    }
-    fetchEnrolledCourses()
-
     async function fetchInstructorCourses() {
-      if (user?.role === "instructor") {
-        const res = await fetch(`/api/instructor-courses?instructor=${user.email}`)
-        const data = await res.json()
-        setInstructorCourses({ [user.email]: data })
+      const key = normalize(user?.email)
+      if (user?.role === "instructor" && key) {
+        const res = await fetch(`/api/instructor-courses?instructor=${encodeURIComponent(key)}`)
+        if (res.ok) {
+          const data: InstructorCourse[] = await res.json()
+          setInstructorCourses((prev) => ({ ...(prev || {}), [key]: data }))
+        } else {
+          console.error("Failed to fetch instructor courses", res.status)
+        }
       }
     }
     fetchInstructorCourses()
-  }, [user])
+  }, [user?.email])
 
   const enrollInCourses = async (courseIds: string[]) => {
     // Example: enroll in the first course in the array
@@ -104,16 +97,22 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
   }
 
   const addInstructorCourse = async (instructorEmail: string, course: InstructorCourse) => {
+    const key = normalize(instructorEmail)
     const res = await fetch("/api/instructor-courses", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...course, instructor: instructorEmail }),
+      body: JSON.stringify({ ...course, instructor: key }),
     })
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err?.error || `Failed to save instructor course (${res.status})`)
+    }
     const newInstructorCourse = await res.json()
     setInstructorCourses((prev) => ({
       ...prev,
-      [instructorEmail]: [...(prev[instructorEmail] || []), newInstructorCourse],
+      [key]: [...(prev[key] || []), newInstructorCourse],
     }))
+    return newInstructorCourse
   }
 
   return (

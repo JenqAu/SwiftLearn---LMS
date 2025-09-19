@@ -16,12 +16,13 @@ export function MyCourses() {
   const { addNewCourse, instructorCourses, addInstructorCourse } = useEnrollment()
 
   useEffect(() => {
-    if (user?.id && instructorCourses[user.id]) {
-      setCourses(instructorCourses[user.id])
+    const key = user?.email?.trim().toLowerCase()
+    if (key && instructorCourses[key]) {
+      setCourses(instructorCourses[key])
     } else {
       setCourses([])
     }
-  }, [user?.id, instructorCourses])
+  }, [user?.email, instructorCourses])
 
   const handleCreateCourse = (courseData: {
     title: string
@@ -41,14 +42,15 @@ export function MyCourses() {
     setCourses(updatedCourses)
 
     if (user?.id) {
-      addInstructorCourse(user.id, newCourse)
+      const instructorKey = user?.email?.trim().toLowerCase()
+      if (instructorKey) addInstructorCourse(instructorKey, { ...newCourse, instructor: instructorKey })
     }
 
     const availableCourse = {
       id: newCourse.id,
       title: newCourse.title,
       description: newCourse.description,
-      instructor: user?.lastName || "Instructor",
+      instructor: user?.email?.trim().toLowerCase() || user?.lastName || "Instructor",
       credits: newCourse.credits,
       duration: newCourse.duration,
       students: 0,
