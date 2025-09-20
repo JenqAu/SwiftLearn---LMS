@@ -44,6 +44,7 @@ interface EnrollmentContextType {
   instructorCourses: Record<string, InstructorCourse[]>
   addInstructorCourse: (instructorId: string, course: InstructorCourse) => void
   deleteInstructorCourse: (instructorId: string, courseId: string) => Promise<boolean>
+  updateInstructorCourse: (instructorId: string, courseId: string, updates: Partial<InstructorCourse>) => Promise<InstructorCourse>
 }
 
 const EnrollmentContext = createContext<EnrollmentContextType | undefined>(undefined)
@@ -142,6 +143,36 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
     return true
   }
 
+  const updateInstructorCourse = async (instructorId: string, courseId: string, updates: Partial<InstructorCourse>) => {
+    const key = normalize(instructorId)
+    if (!key || !courseId) throw new Error("Missing instructor or course id")
+
+    const res = await fetch(`/api/instructor-courses?id=${encodeURIComponent(courseId)}&instructor=${encodeURIComponent(key)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updates),
+    })
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err?.error || `Failed to update course (${res.status})`)
+    }
+
+    const saved: InstructorCourse = await res.json()
+
+    // update instructorCourses cache
+    setInstructorCourses((prev) => {
+      const copy = { ...(prev || {}) }
+      copy[key] = (copy[key] || []).map((c: any) => (c.id === courseId ? saved : c))
+      return copy
+    })
+
+    // update availableCourses if present
+    setAvailableCourses((prev = []) => prev.map((c) => (c.id === courseId ? { ...c, ...saved } : c)))
+
+    return saved
+  }
+
   return (
     <EnrollmentContext.Provider
       value={{
@@ -153,6 +184,7 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
         instructorCourses,
         addInstructorCourse,
         deleteInstructorCourse,
+        updateInstructorCourse,
       }}
     >
       {children}
