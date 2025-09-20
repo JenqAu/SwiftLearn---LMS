@@ -8,6 +8,7 @@ import { CreateInstructorModal } from "@/components/admin/create-instructor-moda
 import { RouteGuard } from "@/components/auth/route-guard"
 import { AdminSidebar } from "@/components/admin/admin-sidebar"
 import { useAuth } from "@/lib/auth-context"
+import { ThemeToggle } from "@/components/theme-toggle"
 
 function AdminDashboardContent() {
   const { createInstructor, instructors } = useAuth()
@@ -33,10 +34,16 @@ function AdminDashboardContent() {
       <div className="flex-1">
         <div className="container mx-auto px-4 py-8">
           {/* Header */}
-          <div className="mb-8">
-            <h1 className="font-heading text-4xl font-bold text-foreground mb-2">Admin Dashboard</h1>
-            <p className="text-lg text-muted-foreground">Create and manage instructor accounts</p>
+          <div className="mb-8 flex items-center justify-between">
+            <div>
+              <h1 className="font-heading text-4xl font-bold text-foreground mb-2">Admin Dashboard</h1>
+              <p className="text-lg text-muted-foreground">Create and manage instructor accounts</p>
+            </div>
+
+            {/* Toggle aligned right */}
+            <ThemeToggle />
           </div>
+
 
           {activeTab === "users" && (
             <>

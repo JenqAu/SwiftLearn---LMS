@@ -4,6 +4,7 @@ import { Space_Grotesk, DM_Sans } from "next/font/google"
 import { Suspense } from "react"
 import { AuthProvider } from "@/lib/auth-context"
 import { EnrollmentProvider } from "@/lib/enrollment-context"
+import { ThemeProvider } from "@/components/theme-provider"
 import "./globals.css"
 
 const spaceGrotesk = Space_Grotesk({
@@ -33,11 +34,13 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`font-sans ${spaceGrotesk.variable} ${dmSans.variable} antialiased`}>
-        <AuthProvider>
-          <EnrollmentProvider>
-            <Suspense fallback={null}>{children}</Suspense>
-          </EnrollmentProvider>
-        </AuthProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            <EnrollmentProvider>
+              <Suspense fallback={null}>{children}</Suspense>
+            </EnrollmentProvider>
+          </AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   )

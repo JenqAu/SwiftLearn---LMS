@@ -10,6 +10,7 @@ import { useEnrollment } from "@/lib/enrollment-context"
 import { useAuth } from "@/lib/auth-context"
 import { useState } from "react"
 import Link from "next/link"
+import { ThemeToggle } from "@/components/theme-toggle"
 
 function StudentDashboardContent() {
   const [activeTab, setActiveTab] = useState("my-courses")
@@ -23,11 +24,18 @@ function StudentDashboardContent() {
       <div className="flex-1">
         <div className="container mx-auto px-4 py-8">
           {/* Header */}
-          <div className="mb-8">
-            <h1 className="font-heading text-4xl font-bold text-foreground mb-2">
-              Welcome Back, {user?.firstName || "Student"}!
-            </h1>
-            <p className="text-lg text-muted-foreground">Continue your learning journey with SwiftLearn</p>
+          <div className="mb-8 flex items-center justify-between">
+            <div>
+              <h1 className="font-heading text-4xl font-bold text-foreground mb-2">
+                Welcome Back, {user?.firstName || "Student"}!
+              </h1>
+              <p className="text-lg text-muted-foreground">
+                Continue your learning journey with SwiftLearn
+              </p>
+            </div>
+            
+            {/* Toggle aligned right */}
+            <ThemeToggle />
           </div>
 
           <div className="mb-8">
