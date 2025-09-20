@@ -69,13 +69,29 @@ export function MyCourses() {
     if (!confirm("Delete this course? This action cannot be undone.")) return
 
     try {
-      // optimistic UI update
+      // optimistic UI remove for snappy response
       setCourses((prev) => prev.filter((c: any) => c.id !== courseId))
+
+      // perform delete via provider (server)
       await deleteInstructorCourse(instructorKey, courseId)
+
+      // reload authoritative list from the server to avoid cache inconsistencies
+      const res = await fetch(`/api/instructor-courses?instructor=${encodeURIComponent(instructorKey)}`)
+      if (res.ok) {
+        const data = await res.json()
+        setCourses(data)
+      } else {
+        console.error("Failed to reload courses after delete:", res.status)
+      }
     } catch (err) {
-      // restore from provider cache if needed or refetch
       console.error("Delete course failed:", err)
-      // optional: refetch instructor courses or show error toast
+      // restore from server if error
+      try {
+        const res = await fetch(`/api/instructor-courses?instructor=${encodeURIComponent(instructorKey)}`)
+        if (res.ok) setCourses(await res.json())
+      } catch (e) {
+        console.error("Failed to restore courses after delete error:", e)
+      }
     }
   }
 
@@ -114,7 +130,6 @@ export function MyCourses() {
                   <CardDescription className="text-sm line-clamp-2">{course.description}</CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge className={getStatusColor(course.status)}>{course.status}</Badge>
                   <Button onClick={() => handleDelete(course.id)} size="sm" className="text-sm px-2">
                     Delete
                   </Button>
