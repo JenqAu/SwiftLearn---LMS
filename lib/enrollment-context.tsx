@@ -44,6 +44,7 @@ interface EnrollmentContextType {
   instructorCourses: Record<string, InstructorCourse[]>
   addInstructorCourse: (instructorId: string, course: InstructorCourse) => void
   deleteInstructorCourse: (instructorId: string, courseId: string) => Promise<boolean>
+  updateInstructorCourse: (instructorId: string, courseId: string, updates: Partial<InstructorCourse>) => Promise<InstructorCourse>
 }
 
 const EnrollmentContext = createContext<EnrollmentContextType | undefined>(undefined)
@@ -71,6 +72,23 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
     }
     fetchInstructorCourses()
   }, [user?.email])
+
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await fetch("/api/courses")
+        if (!res.ok) return
+        const data: Course[] = await res.json()
+        if (!cancelled) setAvailableCourses(Array.isArray(data) ? data : [])
+      } catch (e) {
+        console.error("Failed to load courses", e)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const enrollInCourses = async (courseIds: string[]) => {
     // Example: enroll in the first course in the array
@@ -129,17 +147,44 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
       throw new Error(err?.error || `Failed to delete course (${res.status})`)
     }
 
-    // update local cache (instructor courses)
+  
     setInstructorCourses((prev) => {
       const copy = { ...(prev || {}) }
       copy[key] = (copy[key] || []).filter((c: any) => c.id !== courseId)
       return copy
     })
 
-    // remove from available courses as well
+
     setAvailableCourses((prev) => (prev || []).filter((c) => c.id !== courseId))
 
     return true
+  }
+
+  const updateInstructorCourse = async (instructorId: string, courseId: string, updates: Partial<InstructorCourse>) => {
+    const key = normalize(instructorId)
+    if (!key || !courseId) throw new Error("Missing instructor or course id")
+
+    const res = await fetch(`/api/instructor-courses?id=${encodeURIComponent(courseId)}&instructor=${encodeURIComponent(key)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updates),
+    })
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err?.error || `Failed to update course (${res.status})`)
+    }
+
+    const saved: InstructorCourse = await res.json()
+
+    setInstructorCourses((prev) => {
+      const copy = { ...(prev || {}) }
+      copy[key] = (copy[key] || []).map((c: any) => (c.id === courseId ? saved : c))
+      return copy
+    })
+    setAvailableCourses((prev = []) => prev.map((c) => (c.id === courseId ? { ...c, ...saved } : c)))
+
+    return saved
   }
 
   return (
@@ -153,6 +198,7 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
         instructorCourses,
         addInstructorCourse,
         deleteInstructorCourse,
+        updateInstructorCourse,
       }}
     >
       {children}
@@ -166,17 +212,4 @@ export function useEnrollment() {
     throw new Error("useEnrollment must be used within an EnrollmentProvider")
   }
   return context
-}
-
-// Helper function to generate random deadlines
-function getRandomDeadline(): string {
-  const deadlines = [
-    "Assignment 1 - Due in 2 days",
-    "Quiz 1 - Due in 5 days",
-    "Project - Due in 1 week",
-    "Assignment 2 - Due in 3 days",
-    "Final Exam - Due in 2 weeks",
-    "Lab Report - Due in 4 days",
-  ]
-  return deadlines[Math.floor(Math.random() * deadlines.length)]
 }

@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,9 +18,14 @@ interface CreateCourseModalProps {
     description: string
     credits: number
   }) => void
+  initialData?: {
+    title?: string
+    description?: string
+    credits?: number
+  }
 }
 
-export function CreateCourseModal({ isOpen, onClose, onSubmit }: CreateCourseModalProps) {
+export function CreateCourseModal({ isOpen, onClose, onSubmit, initialData }: CreateCourseModalProps) {
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -28,6 +33,12 @@ export function CreateCourseModal({ isOpen, onClose, onSubmit }: CreateCourseMod
   })
   const [errors, setErrors] = useState<string[]>([])
   const [isLoading, setIsLoading] = useState(false)
+
+  useEffect(() => {
+    if (initialData) {
+      setFormData((prev) => ({ ...prev, ...initialData }))
+    }
+  }, [initialData])
 
   const handleInputChange = (field: string, value: string | number) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
@@ -67,7 +78,11 @@ export function CreateCourseModal({ isOpen, onClose, onSubmit }: CreateCourseMod
       // Simulate API call
       await new Promise((resolve) => setTimeout(resolve, 1000))
 
-      onSubmit(formData)
+      onSubmit({
+        title: formData.title,
+        description: formData.description,
+        credits: Number(formData.credits),
+      })
 
       // Reset form
       setFormData({

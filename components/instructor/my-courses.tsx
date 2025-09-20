@@ -13,7 +13,9 @@ export function MyCourses() {
   const { user } = useAuth()
   const [courses, setCourses] = useState([])
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
-  const { addNewCourse, instructorCourses, addInstructorCourse, deleteInstructorCourse } = useEnrollment()
+  const { addNewCourse, instructorCourses, addInstructorCourse, deleteInstructorCourse, updateInstructorCourse } = useEnrollment()
+  const [editingCourse, setEditingCourse] = useState<null | Course>(null)
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
 
   useEffect(() => {
     const key = user?.email?.trim().toLowerCase()
@@ -95,6 +97,27 @@ export function MyCourses() {
     }
   }
 
+  // edit submit handler
+  const handleEditSubmit = async (data: { title: string; description: string; credits: number }) => {
+    if (!editingCourse || !user?.email) return
+    const instructorKey = user.email.trim().toLowerCase()
+    try {
+      const saved = await updateInstructorCourse(instructorKey, editingCourse.id, {
+        ...editingCourse,
+        title: data.title,
+        description: data.description,
+        credits: data.credits,
+      })
+      // update local UI
+      setCourses((prev) => prev.map((c: any) => (c.id === saved.id ? saved : c)))
+    } catch (err) {
+      console.error("Update failed:", err)
+    } finally {
+      setEditingCourse(null)
+      setIsEditModalOpen(false)
+    }
+  }
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case "Active":
@@ -130,9 +153,14 @@ export function MyCourses() {
                   <CardDescription className="text-sm line-clamp-2">{course.description}</CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button onClick={() => handleDelete(course.id)} size="sm" className="text-sm px-2">
-                    Delete
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button onClick={() => { setEditingCourse(course); setIsEditModalOpen(true) }} size="sm" className="text-sm px-2">
+                      Edit
+                    </Button>
+                    <Button onClick={() => handleDelete(course.id)} size="sm" className="text-sm px-2">
+                      Delete
+                    </Button>
+                  </div>
                 </div>
               </div>
             </CardHeader>
@@ -180,6 +208,14 @@ export function MyCourses() {
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         onSubmit={handleCreateCourse}
+      />
+
+      {/* Edit Course Modal (reuse CreateCourseModal) */}
+      <CreateCourseModal
+        isOpen={isEditModalOpen}
+        onClose={() => { setIsEditModalOpen(false); setEditingCourse(null) }}
+        onSubmit={handleEditSubmit}
+        initialData={editingCourse ? { title: editingCourse.title, description: editingCourse.description, credits: editingCourse.credits } : undefined}
       />
     </div>
   )
