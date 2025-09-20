@@ -53,13 +53,10 @@ export default function EnrollmentPage() {
 
     try {
       console.log("Enrolling in courses:", selectedCourses)
-
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 1500))
-
-      // Actually enroll in courses
-      enrollInCourses(selectedCourses)
-
+      
+      // Actually enroll in courses and wait for it to complete
+      await enrollInCourses(selectedCourses)
+      
       // Redirect to student dashboard
       router.push("/student/dashboard")
     } catch (error) {

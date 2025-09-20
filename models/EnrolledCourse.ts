@@ -1,6 +1,7 @@
 import mongoose from "mongoose"
 
 const EnrolledCourseSchema = new mongoose.Schema({
+  studentId: { type: String, required: true }, // Add studentId field
   id: String,
   title: String,
   description: String,
