@@ -13,7 +13,7 @@ export function MyCourses() {
   const { user } = useAuth()
   const [courses, setCourses] = useState([])
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
-  const { addNewCourse, instructorCourses, addInstructorCourse } = useEnrollment()
+  const { addNewCourse, instructorCourses, addInstructorCourse, deleteInstructorCourse } = useEnrollment()
 
   useEffect(() => {
     const key = user?.email?.trim().toLowerCase()
@@ -63,6 +63,22 @@ export function MyCourses() {
     setIsCreateModalOpen(false)
   }
 
+  const handleDelete = async (courseId: string) => {
+    const instructorKey = user?.email?.trim().toLowerCase()
+    if (!instructorKey) return
+    if (!confirm("Delete this course? This action cannot be undone.")) return
+
+    try {
+      // optimistic UI update
+      setCourses((prev) => prev.filter((c: any) => c.id !== courseId))
+      await deleteInstructorCourse(instructorKey, courseId)
+    } catch (err) {
+      // restore from provider cache if needed or refetch
+      console.error("Delete course failed:", err)
+      // optional: refetch instructor courses or show error toast
+    }
+  }
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case "Active":
@@ -97,7 +113,12 @@ export function MyCourses() {
                   <CardTitle className="font-heading text-lg leading-tight mb-2">{course.title}</CardTitle>
                   <CardDescription className="text-sm line-clamp-2">{course.description}</CardDescription>
                 </div>
-                <Badge className={getStatusColor(course.status)}>{course.status}</Badge>
+                <div className="flex items-center gap-2">
+                  <Badge className={getStatusColor(course.status)}>{course.status}</Badge>
+                  <Button onClick={() => handleDelete(course.id)} size="sm" className="text-sm px-2">
+                    Delete
+                  </Button>
+                </div>
               </div>
             </CardHeader>
 

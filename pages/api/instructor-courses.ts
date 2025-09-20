@@ -23,5 +23,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(201).json(created)
   }
 
+  if (req.method === "DELETE") {
+    const id = String(req.query.id || "")
+    const raw = String(req.query.instructor || "")
+    const instructor = raw.trim().toLowerCase()
+
+    if (!id) return res.status(400).json({ error: "Missing course id" })
+
+    // only delete when course id and instructor match (prevent deleting others' courses)
+    const deleted = await InstructorCourse.findOneAndDelete({ id, instructor }).lean()
+    if (!deleted) return res.status(404).json({ error: "Course not found or not owned by instructor" })
+    return res.status(200).json({ success: true, deleted })
+  }
+
   res.status(405).end()
 }

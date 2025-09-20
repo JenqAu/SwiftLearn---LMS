@@ -43,6 +43,7 @@ interface EnrollmentContextType {
   addNewCourse: (course: Course) => void
   instructorCourses: Record<string, InstructorCourse[]>
   addInstructorCourse: (instructorId: string, course: InstructorCourse) => void
+  deleteInstructorCourse: (instructorId: string, courseId: string) => Promise<boolean>
 }
 
 const EnrollmentContext = createContext<EnrollmentContextType | undefined>(undefined)
@@ -115,6 +116,32 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
     return newInstructorCourse
   }
 
+  const deleteInstructorCourse = async (instructorId: string, courseId: string) => {
+    const key = normalize(instructorId)
+    if (!key || !courseId) throw new Error("Missing instructor or course id")
+
+    const res = await fetch(`/api/instructor-courses?id=${encodeURIComponent(courseId)}&instructor=${encodeURIComponent(key)}`, {
+      method: "DELETE",
+    })
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err?.error || `Failed to delete course (${res.status})`)
+    }
+
+    // update local cache (instructor courses)
+    setInstructorCourses((prev) => {
+      const copy = { ...(prev || {}) }
+      copy[key] = (copy[key] || []).filter((c: any) => c.id !== courseId)
+      return copy
+    })
+
+    // remove from available courses as well
+    setAvailableCourses((prev) => (prev || []).filter((c) => c.id !== courseId))
+
+    return true
+  }
+
   return (
     <EnrollmentContext.Provider
       value={{
@@ -125,6 +152,7 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
         addNewCourse,
         instructorCourses,
         addInstructorCourse,
+        deleteInstructorCourse,
       }}
     >
       {children}
