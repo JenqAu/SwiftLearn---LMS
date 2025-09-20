@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { createContext, useContext, useState, useEffect } from "react"
-import { useAuth } from "./auth-context" // adjust path as needed
+import { useAuth } from "./auth-context"
 
 interface Course {
   id: string
@@ -38,7 +38,7 @@ interface InstructorCourse {
 interface EnrollmentContextType {
   enrolledCourses: EnrolledCourse[]
   availableCourses: Course[]
-  enrollInCourses: (courseIds: string[]) => void
+  enrollInCourses: (courseIds: string[]) => Promise<void>
   isEnrolled: (courseId: string) => boolean
   addNewCourse: (course: Course) => void
   instructorCourses: Record<string, InstructorCourse[]>
@@ -57,6 +57,7 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
 
   const normalize = (s?: string) => s?.trim().toLowerCase() ?? ""
 
+  // Fetch instructor courses
   useEffect(() => {
     async function fetchInstructorCourses() {
       const key = normalize(user?.email)
@@ -71,8 +72,9 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
       }
     }
     fetchInstructorCourses()
-  }, [user?.email])
+  }, [user?.email, user?.role])
 
+  // Fetch available courses
   useEffect(() => {
     let cancelled = false
     ;(async () => {
@@ -90,15 +92,61 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
     }
   }, [])
 
+  // NEW: Fetch enrolled courses for the student
+  useEffect(() => {
+    if (!user || user.role !== "student") {
+      setEnrolledCourses([])
+      return
+    }
+    
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await fetch(`/api/enrolled-courses?studentId=${user.id}`)
+        if (res.ok) {
+          const data = await res.json()
+          if (!cancelled) setEnrolledCourses(Array.isArray(data) ? data : [])
+        }
+      } catch (e) {
+        console.error("Failed to load enrolled courses", e)
+        if (!cancelled) setEnrolledCourses([])
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [user])
+
+  // FIXED: Properly implement enrollInCourses
   const enrollInCourses = async (courseIds: string[]) => {
-    // Example: enroll in the first course in the array
-    const res = await fetch("/api/enrolled-courses", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ /* your enrolled course data */ }),
-    })
-    const newEnrollment = await res.json()
-    setEnrolledCourses((prev) => [...prev, newEnrollment])
+    if (!user) {
+      throw new Error("User must be logged in to enroll")
+    }
+
+    try {
+      const res = await fetch("/api/enrolled-courses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: user.id,
+          courseIds: courseIds
+        }),
+      })
+      
+      if (!res.ok) {
+        throw new Error("Failed to enroll in courses")
+      }
+
+      // Refresh enrolled courses after enrollment
+      const refreshRes = await fetch(`/api/enrolled-courses?studentId=${user.id}`)
+      if (refreshRes.ok) {
+        const data = await refreshRes.json()
+        setEnrolledCourses(Array.isArray(data) ? data : [])
+      }
+    } catch (error) {
+      console.error("Enrollment failed:", error)
+      throw error
+    }
   }
 
   const isEnrolled = (courseId: string) => {
