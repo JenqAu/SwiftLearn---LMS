@@ -81,7 +81,14 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
       try {
         const res = await fetch("/api/courses")
         if (!res.ok) return
-        const data: Course[] = await res.json()
+        let data: Course[] = await res.json()
+        // Deduplicate by id (keep the first occurrence)
+        const seen = new Set<string>()
+        data = data.filter(course => {
+          if (seen.has(course.id)) return false
+          seen.add(course.id)
+          return true
+        })
         if (!cancelled) setAvailableCourses(Array.isArray(data) ? data : [])
       } catch (e) {
         console.error("Failed to load courses", e)

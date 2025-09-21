@@ -7,10 +7,12 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CreateLessonModal } from "@/components/instructor/create-lesson-modal"
 import { useAuth } from "@/lib/auth-context"
-import { Users, Clock, Award, Info, BookOpen, Layers } from "lucide-react"
+import { Users, Clock, Award, Info, BookOpen, Layers, ArrowLeft } from "lucide-react"
+import { useRouter } from "next/navigation"
 
 export default function InstructorCourseDetailPage() {
   const params = useParams()
+  const router = useRouter()
   const { user } = useAuth()
   const [course, setCourse] = useState<any>(null)
   const [lessons, setLessons] = useState<any[]>([])
@@ -45,7 +47,7 @@ export default function InstructorCourseDetailPage() {
         courseId,
         designer: user?.firstName && user?.lastName
           ? `${user.firstName} ${user.lastName}`
-          : user?.email || user?.name || "Designer",
+          : user?.email || "Designer",
       }),
     })
     if (res.ok) {
@@ -61,6 +63,18 @@ export default function InstructorCourseDetailPage() {
 
   return (
     <div className="p-8">
+      {/* Back to Dashboard Button */}
+      <div className="mb-6">
+        <Button
+          variant="outline"
+          onClick={() => router.push('/instructor/dashboard')}
+          className="flex items-center gap-2 hover:bg-primary/10 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Dashboard
+        </Button>
+      </div>
+
       {/* Course Overview Card */}
       <Card className="mb-8 shadow-lg border-primary/30 border-2">
         <CardHeader>
@@ -116,7 +130,37 @@ export default function InstructorCourseDetailPage() {
         </CardContent>
       </Card>
 
-      {/* Lessons Tab */}
+      {/* Quick Stats */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <Card className="text-center">
+          <CardContent className="pt-6">
+            <Users className="w-8 h-8 mx-auto mb-2 text-blue-500" />
+            <div className="text-2xl font-bold">{course.studentsEnrolled?.length || 0}</div>
+            <div className="text-sm text-muted-foreground">Enrolled Students</div>
+          </CardContent>
+        </Card>
+        <Card className="text-center">
+          <CardContent className="pt-6">
+            <Layers className="w-8 h-8 mx-auto mb-2 text-green-500" />
+            <div className="text-2xl font-bold">{lessons.length}</div>
+            <div className="text-sm text-muted-foreground">Total Lessons</div>
+          </CardContent>
+        </Card>
+        <Card className="text-center">
+          <CardContent className="pt-6">
+            <Award className="w-8 h-8 mx-auto mb-2 text-yellow-500" />
+            <div className="text-2xl font-bold">{totalLessonCredits}</div>
+            <div className="text-sm text-muted-foreground">Total Credits</div>
+          </CardContent>
+        </Card>
+        <Card className="text-center">
+          <CardContent className="pt-6">
+            <BookOpen className="w-8 h-8 mx-auto mb-2 text-purple-500" />
+            <div className="text-2xl font-bold">{lessons.filter(l => l.status === 'published').length}</div>
+            <div className="text-sm text-muted-foreground">Published Lessons</div>
+          </CardContent>
+        </Card>
+      </div>
       <div>
         <h2 className="text-3xl font-extrabold mb-6 flex items-center gap-3 text-primary">
           <Layers className="w-8 h-8" />
@@ -209,7 +253,7 @@ export default function InstructorCourseDetailPage() {
         designer={
           user?.firstName && user?.lastName
             ? `${user.firstName} ${user.lastName}`
-            : user?.email || user?.name || "Designer"
+            : user?.email || "Designer"
         }
         courseId={courseId}
       />

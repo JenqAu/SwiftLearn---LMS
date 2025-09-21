@@ -159,6 +159,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = () => {
     setUser(null)
+    window.location.href = "/" // Redirect to welcome page
   }
 
   return (

@@ -7,7 +7,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   if (req.method === "POST") {
     try {
-      const { courseIds, studentId } = req.body
+      const { courseIds, studentId, action = "set" } = req.body
       if (!Array.isArray(courseIds) || !studentId) {
         return res.status(400).json({ error: "Missing courseIds or studentId" })
       }
@@ -23,7 +23,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (isSelected && !isEnrolled) {
           course.studentsEnrolled.push(studentId)
           await course.save()
-        } else if (!isSelected && isEnrolled) {
+        } else if (action === "set" && !isSelected && isEnrolled) {
           course.studentsEnrolled = course.studentsEnrolled.filter((id: string) => id !== studentId)
           await course.save()
         }
