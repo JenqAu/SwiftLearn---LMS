@@ -1,22 +1,17 @@
-import mongoose, { Schema, Model } from "mongoose"
+import mongoose from "mongoose"
 
-const InstructorCourseSchema = new Schema(
+const InstructorCourseSchema = new mongoose.Schema(
   {
-    id: { type: String, required: true },
-    title: String,
-    description: String,
-    instructor: String,
-    credits: Number,
-    duration: String,
-    students: Number,
-    rating: Number,
-    difficulty: String,
-    category: String,
-    status: String,
-    createdAt: String,
+    id: { type: String, required: true, unique: true }, // Unique course id
+    title: { type: String, required: true }, // Course title
+    director: { type: String, required: true }, // Course director
+    status: { type: String, enum: ["active", "inactive"], default: "inactive" },
+    studentsEnrolled: [{ type: String }], // Array of student IDs
+    classrooms: [{ type: String }], // Array of classroom IDs
+    lessons: [{ type: String }], // Array of lesson IDs
+    totalCredit: { type: Number, default: 0 },
   },
-  { collection: "courses", timestamps: true } // <- ensure this uses the actual collection
+  { timestamps: true }
 )
 
-const InstructorCourse: Model<any> = mongoose.models.InstructorCourse || mongoose.model("InstructorCourse", InstructorCourseSchema)
-export default InstructorCourse
+export default mongoose.models.InstructorCourse || mongoose.model("InstructorCourse", InstructorCourseSchema)
