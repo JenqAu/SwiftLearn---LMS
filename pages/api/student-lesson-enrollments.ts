@@ -27,6 +27,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(400).json({ error: "Missing required fields" })
       }
 
+<<<<<<< HEAD
       // Remove existing enrollments for this course (optional)
       await StudentLessonEnrollment.deleteMany({ studentId, courseId })
 
@@ -34,19 +35,52 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const enrollments = await Promise.all(
         lessonIds.map((lessonId: string) =>
           StudentLessonEnrollment.create({
+=======
+      // Create new enrollments only for lessons not already enrolled
+      const enrollments = []
+      for (const lessonId of lessonIds) {
+        const existing = await StudentLessonEnrollment.findOne({ studentId, lessonId, courseId })
+        if (!existing) {
+          const enrollment = await StudentLessonEnrollment.create({
+>>>>>>> 25b5c831847bbcfa53f7ba83cffdc61a94966471
             studentId,
             lessonId,
             courseId,
           })
+<<<<<<< HEAD
         )
       )
+=======
+          enrollments.push(enrollment)
+        }
+      }
+>>>>>>> 25b5c831847bbcfa53f7ba83cffdc61a94966471
 
       res.status(201).json(enrollments)
     } catch (error) {
       res.status(500).json({ error: "Failed to enroll in lessons" })
     }
   }
+<<<<<<< HEAD
   else {
     res.status(405).json({ error: "Method not allowed" })
+=======
+  else if (req.method === "DELETE") {
+    try {
+      const { studentId, lessonId, courseId } = req.body
+      if (!studentId || !lessonId || !courseId) {
+        return res.status(400).json({ error: "Missing required fields" })
+      }
+
+      const result = await StudentLessonEnrollment.findOneAndDelete({ studentId, lessonId, courseId })
+      if (!result) {
+        return res.status(404).json({ error: "Enrollment not found" })
+      }
+
+      res.status(200).json({ success: true })
+    } catch (error) {
+      res.status(500).json({ error: "Failed to unenroll from lesson" })
+    }
+>>>>>>> 25b5c831847bbcfa53f7ba83cffdc61a94966471
   }
 }
