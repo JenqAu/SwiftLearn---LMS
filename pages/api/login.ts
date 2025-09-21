@@ -19,6 +19,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // Don't return password
     const userObj = user.toObject()
     delete userObj.password
+    userObj.id = userObj._id 
 
     res.status(200).json(userObj)
   } else {
