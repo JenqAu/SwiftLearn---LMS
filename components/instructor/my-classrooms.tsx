@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -69,38 +69,6 @@ export function MyClassrooms() {
           console.log("Fetched classrooms:", allClassrooms)
           // For now, we'll show all classrooms - in production you'd filter by instructor
           setClassrooms(allClassrooms)
-          
-          // Fetch lesson details for all allocated lessons
-          const allLessonIds = new Set<string>()
-          allClassrooms.forEach(classroom => {
-            classroom.allocatedLessons?.forEach((lessonId: string) => {
-              allLessonIds.add(lessonId)
-            })
-          })
-          
-          console.log("All lesson IDs to fetch:", Array.from(allLessonIds))
-          
-          if (allLessonIds.size > 0 && courses.length > 0) {
-            // Fetch lesson details for each course
-            Promise.all(
-              courses.map(course =>
-                fetch(`/api/lessons?courseId=${course.id}`)
-                  .then(res => res.json())
-              )
-            )
-              .then(lessonResults => {
-                const allLessons = lessonResults.flat()
-                console.log("All lessons fetched:", allLessons)
-                const lessonMap: Record<string, any> = {}
-                allLessons.forEach(lesson => {
-                  lessonMap[lesson.id] = lesson
-                })
-                console.log("Lesson details map:", lessonMap)
-                setLessonDetails(lessonMap)
-              })
-              .catch(console.error)
-          }
-          
           setLoading(false)
         })
         .catch(error => {
@@ -110,7 +78,43 @@ export function MyClassrooms() {
     } else {
       setLoading(false)
     }
-  }, [user?.firstName, user?.lastName, user?.email, courses])
+  }, [user?.firstName, user?.lastName, user?.email])
+
+  // Separate effect to fetch lesson details when both classrooms and courses are available
+  useEffect(() => {
+    if (classrooms.length > 0 && courses.length > 0) {
+      // Fetch lesson details for all allocated lessons
+      const allLessonIds = new Set<string>()
+      classrooms.forEach(classroom => {
+        classroom.allocatedLessons?.forEach((lessonId: string) => {
+          allLessonIds.add(lessonId)
+        })
+      })
+      
+      console.log("All lesson IDs to fetch:", Array.from(allLessonIds))
+      
+      if (allLessonIds.size > 0) {
+        // Fetch lesson details for each course
+        Promise.all(
+          courses.map(course =>
+            fetch(`/api/lessons?courseId=${course.id}`)
+              .then(res => res.json())
+          )
+        )
+          .then(lessonResults => {
+            const allLessons = lessonResults.flat()
+            console.log("All lessons fetched:", allLessons)
+            const lessonMap: Record<string, any> = {}
+            allLessons.forEach(lesson => {
+              lessonMap[lesson.id] = lesson
+            })
+            console.log("Lesson details map:", lessonMap)
+            setLessonDetails(lessonMap)
+          })
+          .catch(console.error)
+      }
+    }
+  }, [classrooms.length, courses.length]) // Use length to avoid object reference issues
 
   const handleCreateClassroom = async (classroomData: Partial<Classroom>) => {
     try {
@@ -126,10 +130,10 @@ export function MyClassrooms() {
         
         // Fetch lesson details for the new classroom's allocated lessons
         if (newClassroom.allocatedLessons && newClassroom.allocatedLessons.length > 0) {
-          const newLessonIds = new Set<string>(newClassroom.allocatedLessons)
+          const newLessonIds = newClassroom.allocatedLessons.filter((id: string) => !lessonDetails[id])
           
-          // Fetch lesson details for each course to find the new lessons
-          if (courses.length > 0) {
+          // Only fetch if we have new lesson IDs and courses are available
+          if (newLessonIds.length > 0 && courses.length > 0) {
             Promise.all(
               courses.map(course =>
                 fetch(`/api/lessons?courseId=${course.id}`)
@@ -140,11 +144,11 @@ export function MyClassrooms() {
                 const allLessons = lessonResults.flat()
                 const newLessonMap: Record<string, any> = {}
                 allLessons.forEach(lesson => {
-                  if (newLessonIds.has(lesson.id)) {
+                  if (newLessonIds.includes(lesson.id)) {
                     newLessonMap[lesson.id] = lesson
                   }
                 })
-                // Update lesson details with the new lessons
+                // Update lesson details with only the new lessons
                 setLessonDetails(prev => ({ ...prev, ...newLessonMap }))
               })
               .catch(console.error)
@@ -206,28 +210,28 @@ export function MyClassrooms() {
   }
 
   const handleAssignLessons = async (lessonIds: string[]) => {
-    if (!assigningClassroom) return
+    if (!assigningClassroom) return;
 
     try {
-      // Update the classroom with additional lessons
-      const updatedLessons = [...assigningClassroom.allocatedLessons, ...lessonIds]
-      
+      // Replace allocatedLessons with the new selection (no append)
       const res = await fetch(`/api/classrooms?id=${assigningClassroom.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ allocatedLessons: updatedLessons }),
-      })
-      
+        body: JSON.stringify({ allocatedLessons: lessonIds }),
+      });
+
       if (res.ok) {
-        const updatedClassroom = await res.json()
-        setClassrooms(prev => 
-          prev.map(classroom => 
-            classroom.id === assigningClassroom.id ? updatedClassroom : classroom
-          )
-        )
-        
-        // Fetch lesson details for the newly assigned lessons
-        if (courses.length > 0) {
+        // Refetch all classrooms from backend to ensure state is up to date
+        const refreshed = await fetch('/api/classrooms');
+        if (refreshed.ok) {
+          const classrooms = await refreshed.json();
+          setClassrooms(classrooms);
+        }
+
+        // Only fetch lesson details for the newly assigned lessons that we don't already have
+        const newLessonIds = lessonIds.filter(id => !lessonDetails[id]);
+
+        if (newLessonIds.length > 0 && courses.length > 0) {
           Promise.all(
             courses.map(course =>
               fetch(`/api/lessons?courseId=${course.id}`)
@@ -235,26 +239,25 @@ export function MyClassrooms() {
             )
           )
             .then(lessonResults => {
-              const allLessons = lessonResults.flat()
-              const newLessonMap: Record<string, any> = {}
+              const allLessons = lessonResults.flat();
+              const newLessonMap: Record<string, any> = {};
               allLessons.forEach(lesson => {
-                if (lessonIds.includes(lesson.id)) {
-                  newLessonMap[lesson.id] = lesson
+                if (newLessonIds.includes(lesson.id)) {
+                  newLessonMap[lesson.id] = lesson;
                 }
-              })
-              // Update lesson details with the new lessons
-              setLessonDetails(prev => ({ ...prev, ...newLessonMap }))
+              });
+              setLessonDetails(prev => ({ ...prev, ...newLessonMap }));
             })
-            .catch(console.error)
+            .catch(console.error);
         }
-        
-        setIsAssignLessonModalOpen(false)
-        setAssigningClassroom(null)
+
+        setIsAssignLessonModalOpen(false);
+        setAssigningClassroom(null);
       } else {
-        console.error("Failed to assign lessons")
+        console.error("Failed to assign lessons");
       }
     } catch (error) {
-      console.error("Error assigning lessons:", error)
+      console.error("Error assigning lessons:", error);
     }
   }
 
@@ -518,8 +521,10 @@ export function MyClassrooms() {
                     variant="outline"
                     size="sm"
                     onClick={() => {
-                      setAssigningClassroom(classroom)
-                      setIsAssignLessonModalOpen(true)
+                      // Always get the latest classroom object by ID from classrooms state
+                      const latest = classrooms.find(c => c.id === classroom.id);
+                      if (latest) setAssigningClassroom(latest);
+                      setIsAssignLessonModalOpen(true);
                     }}
                     className="w-full"
                   >
@@ -550,17 +555,19 @@ export function MyClassrooms() {
         classroom={editingClassroom}
       />
 
-      <AssignLessonModal
-        isOpen={isAssignLessonModalOpen}
-        onClose={() => {
-          setIsAssignLessonModalOpen(false)
-          setAssigningClassroom(null)
-        }}
-        onSubmit={handleAssignLessons}
-        courses={courses}
-        currentLessonIds={assigningClassroom?.allocatedLessons || []}
-        classroomName={assigningClassroom?.name || ""}
-      />
+      {assigningClassroom && (
+        <AssignLessonModal
+          isOpen={isAssignLessonModalOpen}
+          onClose={() => {
+            setIsAssignLessonModalOpen(false)
+            setAssigningClassroom(null)
+          }}
+          onSubmit={handleAssignLessons}
+          courses={courses}
+          currentLessonIds={assigningClassroom.allocatedLessons}
+          classroomName={assigningClassroom.name}
+        />
+      )}
     </div>
   )
 }
