@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CreateLessonModal } from "@/components/instructor/create-lesson-modal"
 import { useAuth } from "@/lib/auth-context"
-import { Users, Clock, Award, Info, BookOpen, Layers, ArrowLeft } from "lucide-react"
+import { Users, Clock, Award, Info, BookOpen, Layers, ArrowLeft, MapPin } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 export default function InstructorCourseDetailPage() {
@@ -16,11 +16,16 @@ export default function InstructorCourseDetailPage() {
   const { user } = useAuth()
   const [course, setCourse] = useState<any>(null)
   const [lessons, setLessons] = useState<any[]>([])
+  const [classrooms, setClassrooms] = useState<any[]>([])
   const [isCreateLessonModalOpen, setIsCreateLessonModalOpen] = useState(false)
+  const [dataLoaded, setDataLoaded] = useState(false)
 
   const courseId = params?.courseId as string
 
   useEffect(() => {
+    let lessonsFetched = false
+    let classroomsFetched = false
+
     // Fetch all courses for this instructor and find the one with the matching ID
     fetch(`/api/instructor-courses`)
       .then((res) => res.json())
@@ -32,10 +37,24 @@ export default function InstructorCourseDetailPage() {
             : null
         setCourse(found)
       })
+    
     // Fetch lessons for this course
     fetch(`/api/lessons?courseId=${courseId}`)
       .then((res) => res.json())
-      .then(setLessons)
+      .then((data) => {
+        setLessons(data)
+        lessonsFetched = true
+        if (classroomsFetched) setDataLoaded(true)
+      })
+    
+    // Fetch all classrooms
+    fetch('/api/classrooms')
+      .then((res) => res.json())
+      .then((data) => {
+        setClassrooms(data)
+        classroomsFetched = true
+        if (lessonsFetched) setDataLoaded(true)
+      })
   }, [courseId])
 
   const handleCreateLesson = async (lessonData: any) => {
@@ -45,9 +64,7 @@ export default function InstructorCourseDetailPage() {
       body: JSON.stringify({
         ...lessonData,
         courseId,
-        designer: user?.firstName && user?.lastName
-          ? `${user.firstName} ${user.lastName}`
-          : user?.email || "Designer",
+        designer: user?.email || "Designer", // Always use email for consistency
       }),
     })
     if (res.ok) {
@@ -58,6 +75,13 @@ export default function InstructorCourseDetailPage() {
   }
 
   const totalLessonCredits = lessons.reduce((sum, lesson) => sum + (lesson.credits || 0), 0)
+
+  const getAllocatedClassrooms = (lesson: any) => {
+    if (!lesson.allocatedClassrooms || lesson.allocatedClassrooms.length === 0) {
+      return []
+    }
+    return classrooms.filter((classroom) => lesson.allocatedClassrooms.includes(classroom.id))
+  }
 
   if (!course) return <div className="p-8">Loading...</div>
 
@@ -239,6 +263,58 @@ export default function InstructorCourseDetailPage() {
                       </ul>
                     </div>
                   )}
+                  {(() => {
+                    if (!dataLoaded) {
+                      return (
+                        <div className="text-sm mt-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                          <div className="flex items-center gap-2">
+                            <MapPin className="w-4 h-4 text-gray-500" />
+                            <span className="font-semibold text-gray-600">Loading classroom allocation...</span>
+                          </div>
+                        </div>
+                      )
+                    }
+                    
+                    const allocatedClassrooms = getAllocatedClassrooms(lesson)
+                    return allocatedClassrooms.length > 0 ? (
+                      <div className="text-sm mt-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
+                        <div className="flex items-center gap-2 mb-2">
+                          <MapPin className="w-4 h-4 text-blue-600" />
+                          <span className="font-semibold text-blue-800">Allocated Classrooms:</span>
+                        </div>
+                        <div className="space-y-1">
+                          {allocatedClassrooms.map((classroom) => (
+                            <div key={classroom.id} className="flex items-center justify-between text-xs">
+                              <span className="font-medium text-blue-700">{classroom.name}</span>
+                              <div className="flex items-center gap-2">
+                                <Badge 
+                                  className={
+                                    classroom.status === "active"
+                                      ? "bg-green-100 text-green-800"
+                                      : classroom.status === "inactive"
+                                      ? "bg-yellow-100 text-yellow-800"
+                                      : "bg-gray-100 text-gray-800"
+                                  }
+                                >
+                                  {classroom.status}
+                                </Badge>
+                                <span className="text-blue-600">
+                                  {classroom.type === "online" ? "🌐" : "🏫"} {classroom.location || "Online"}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-sm mt-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                        <div className="flex items-center gap-2">
+                          <MapPin className="w-4 h-4 text-gray-500" />
+                          <span className="font-semibold text-gray-600">Not allocated to any classroom</span>
+                        </div>
+                      </div>
+                    )
+                  })()}
                 </CardContent>
               </Card>
             ))}
@@ -250,11 +326,7 @@ export default function InstructorCourseDetailPage() {
         isOpen={isCreateLessonModalOpen}
         onClose={() => setIsCreateLessonModalOpen(false)}
         onSubmit={handleCreateLesson}
-        designer={
-          user?.firstName && user?.lastName
-            ? `${user.firstName} ${user.lastName}`
-            : user?.email || "Designer"
-        }
+        designer={user?.email || "Designer"} // Always use email for consistency
         courseId={courseId}
       />
     </div>

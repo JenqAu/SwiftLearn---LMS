@@ -1,6 +1,8 @@
+
 import type { NextApiRequest, NextApiResponse } from "next"
 import { connectToDatabase } from "@/lib/mongodb"
 import InstructorCourse from "@/models/InstructorCourse"
+import StudentLessonEnrollment from "@/models/StudentLessonEnrollment"
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   await connectToDatabase()
@@ -30,7 +32,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       } else if (action === 'unenroll' && isEnrolled) {
         course.studentsEnrolled = course.studentsEnrolled.filter((id: string) => id !== studentId)
         await course.save()
-        res.status(200).json({ success: true, message: "Unenrolled successfully" })
+        // Remove all lesson enrollments for this course and student
+        await StudentLessonEnrollment.deleteMany({
+          studentId: studentId,
+          courseId: courseId
+        })
+        res.status(200).json({ success: true, message: "Unenrolled successfully and lesson enrollments removed" })
       } else {
         res.status(400).json({ error: "No change needed" })
       }

@@ -128,8 +128,22 @@ export function MyClassrooms() {
         const newClassroom = await res.json()
         setClassrooms(prev => [newClassroom, ...prev])
         
-        // Fetch lesson details for the new classroom's allocated lessons
+        // If lessons were allocated during creation, update the lessons' allocatedClassrooms
         if (newClassroom.allocatedLessons && newClassroom.allocatedLessons.length > 0) {
+          // Use the allocate-lessons API to properly update both classroom and lessons
+          await fetch('/api/allocate-lessons', {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ 
+              lessonIds: newClassroom.allocatedLessons, 
+              classroomId: newClassroom.id, 
+              action: "allocate" 
+            }),
+          }).catch(error => {
+            console.error("Failed to update lesson allocations during classroom creation:", error)
+          })
+          
+          // Fetch lesson details for the new classroom's allocated lessons
           const newLessonIds = newClassroom.allocatedLessons.filter((id: string) => !lessonDetails[id])
           
           // Only fetch if we have new lesson IDs and courses are available
@@ -213,11 +227,15 @@ export function MyClassrooms() {
     if (!assigningClassroom) return;
 
     try {
-      // Replace allocatedLessons with the new selection (no append)
-      const res = await fetch(`/api/classrooms?id=${assigningClassroom.id}`, {
-        method: "PUT",
+      // Use the allocate-lessons API to properly update both classroom and lessons
+      const res = await fetch('/api/allocate-lessons', {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ allocatedLessons: lessonIds }),
+        body: JSON.stringify({ 
+          lessonIds, 
+          classroomId: assigningClassroom.id, 
+          action: "allocate" 
+        }),
       });
 
       if (res.ok) {

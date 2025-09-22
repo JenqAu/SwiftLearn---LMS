@@ -20,7 +20,7 @@ export default function StudentCoursePage() {
   const [isLoading, setIsLoading] = useState(false)
   const [isEnrolledInCourse, setIsEnrolledInCourse] = useState(false)
   const [unenrollingLesson, setUnenrollingLesson] = useState<string | null>(null)
-  const courseId = params.courseId as string
+  const courseId = params?.courseId as string
 
   useEffect(() => {
     fetch(`/api/lessons?courseId=${courseId}`)
@@ -35,7 +35,7 @@ export default function StudentCoursePage() {
           setIsEnrolledInCourse(data.some((c: any) => c.id === courseId))
         })
 
-      fetch(`/api/student-lesson-enrollments?studentId=${user.id}&courseId=${courseId}`)
+      fetch(`/api/student-lesson-enrollments?studentId=${user?.id}&courseId=${courseId}`)
         .then(res => res.json())
         .then(setEnrolledLessons)
     }
@@ -59,7 +59,7 @@ export default function StudentCoursePage() {
         courseId,
       }),
     })
-    fetch(`/api/student-lesson-enrollments?studentId=${user.id}&courseId=${courseId}`)
+    fetch(`/api/student-lesson-enrollments?studentId=${user?.id}&courseId=${courseId}`)
       .then(res => res.json())
       .then(setEnrolledLessons)
     setSelectedLessons([])
@@ -78,14 +78,14 @@ export default function StudentCoursePage() {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          studentId: user.id,
+          studentId: user?.id,
           lessonId,
           courseId,
         }),
       })
       if (res.ok) {
         // Refresh enrolled lessons
-        fetch(`/api/student-lesson-enrollments?studentId=${user.id}&courseId=${courseId}`)
+        fetch(`/api/student-lesson-enrollments?studentId=${user?.id}&courseId=${courseId}`)
           .then(res => res.json())
           .then(setEnrolledLessons)
       }

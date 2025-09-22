@@ -7,10 +7,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   if (req.method === "GET") {
     try {
-      const { studentId } = req.query
+      const { studentId, ids } = req.query
       let query: any = {}
       if (studentId) {
         query.studentsEnrolled = studentId
+      }
+      if (ids) {
+        const idsString = Array.isArray(ids) ? ids[0] : ids
+        const idArray = idsString.split(',').map((id: string) => id.trim())
+        query.id = { $in: idArray }
       }
       const courses = await InstructorCourse.find(query).sort({ createdAt: -1 })
       res.status(200).json(courses)

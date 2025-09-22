@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { MyCourses } from "@/components/instructor/my-courses"
 import { MyClassrooms } from "@/components/instructor/my-classrooms"
+import { MyLessons } from "@/components/instructor/my-lessons"
 import { RouteGuard } from "@/components/auth/route-guard"
 import { InstructorSidebar } from "@/components/instructor/instructor-sidebar"
 import { useAuth } from "@/lib/auth-context"
@@ -23,14 +24,17 @@ function InstructorDashboardContent() {
               Welcome back, {user?.firstName?.split(" ")[0] || "Instructor"}
             </h1>
             <p className="text-muted-foreground">
-              {activeTab === "my-courses" 
-                ? "Manage your courses and lessons" 
+              {activeTab === "my-courses"
+                ? "Manage your courses and lessons"
+                : activeTab === "my-lessons"
+                ? "View all lessons you've created"
                 : "Manage and monitor your classrooms"
               }
             </p>
           </div>
 
           {activeTab === "my-courses" && <MyCourses />}
+          {activeTab === "my-lessons" && <MyLessons />}
           {activeTab === "my-classrooms" && <MyClassrooms />}
         </div>
       </div>

@@ -136,7 +136,8 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           studentId: user.id,
-          courseIds: courseIds
+          courseIds: courseIds,
+          action: "set"
         }),
       })
       

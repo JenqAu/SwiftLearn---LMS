@@ -110,7 +110,7 @@ export function MyCourses() {
                   <Award className="w-7 h-7 text-primary" />
                   <CardTitle className="font-heading text-xl leading-tight">{course.title}</CardTitle>
                   {course.status === "active" ? (
-                    <Badge variant="success" className="ml-auto">Active</Badge>
+                    <Badge variant="default" className="ml-auto">Active</Badge>
                   ) : (
                     <Badge variant="secondary" className="ml-auto">{course.status}</Badge>
                   )}

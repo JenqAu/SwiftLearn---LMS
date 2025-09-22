@@ -10,10 +10,21 @@ import { CheckCircle, Circle, BookOpen, Clock, Users } from "lucide-react"
 import { StudentSidebar } from "@/components/student/student-sidebar"
 import { useEnrollment } from "@/lib/enrollment-context"
 
-export default function EnrollmentPage() {
+// Add Course type to match backend
+interface Course {
+  id: string;
+  title: string;
+  director: string;
+  status: string;
+  studentsEnrolled: string[];
+  // ...other fields as needed
+}
+
+
+function EnrollmentPage() {
   const router = useRouter()
   const { user } = useAuth()
-  const { availableCourses } = useEnrollment()
+  const { availableCourses, enrolledCourses, enrollInCourses } = useEnrollment()
   const [selectedCourses, setSelectedCourses] = useState<string[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [activeTab, setActiveTab] = useState("my-courses")
@@ -23,11 +34,16 @@ export default function EnrollmentPage() {
   const totalCredits = selectedCourses.length * creditsPerCourse
 
   // Only show active courses for enrollment
-  const allCourses = availableCourses.filter((course) => course.status === "active")
+  const allCourses = (availableCourses as unknown as Course[]).filter((course) => course.status === "active")
 
   useEffect(() => {
-    // No pre-selection of enrolled courses - this page is for adding new enrollments
-  }, [user?.id])
+    // Pre-select courses the student is already enrolled in
+    const enrolledIds = enrolledCourses.map(course => course.id)
+    console.log("Enrolled courses:", enrolledCourses)
+    console.log("Available courses:", availableCourses)
+    console.log("Pre-selecting course IDs:", enrolledIds)
+    setSelectedCourses(enrolledIds)
+  }, [enrolledCourses, availableCourses])
 
   const handleCourseToggle = (courseId: string) => {
     setSelectedCourses((prev) => {
@@ -42,14 +58,10 @@ export default function EnrollmentPage() {
   const handleConfirmEnrollment = async () => {
     setIsLoading(true)
     try {
-      await fetch("/api/enrolled-courses", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ courseIds: selectedCourses, studentId: user.id, action: "add" }),
-      })
+      await enrollInCourses(selectedCourses)
       router.push("/student/dashboard")
     } catch (error) {
-      console.error("Enrollment failed:", error)
+      console.error("Enrollment update failed:", error)
     } finally {
       setIsLoading(false)
     }
@@ -63,9 +75,9 @@ export default function EnrollmentPage() {
         <div className="container mx-auto px-4 py-8">
           {/* Header */}
           <div className="text-center mb-8">
-            <h1 className="font-heading text-4xl font-bold text-foreground mb-4">Course Enrollment</h1>
+            <h1 className="font-heading text-4xl font-bold text-foreground mb-4">Manage Course Enrollment</h1>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              Browse available courses and enroll in any you like. Your existing enrollments will be preserved.
+              Select the courses you want to be enrolled in. Unselected courses will be unenrolled.
             </p>
           </div>
 
@@ -74,7 +86,7 @@ export default function EnrollmentPage() {
             <CardHeader>
               <CardTitle className="font-heading flex items-center gap-2">
                 <BookOpen className="w-5 h-5 text-primary" />
-                Enrollment Progress
+                Enrollment Summary
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -97,14 +109,14 @@ export default function EnrollmentPage() {
                 <Alert className="mt-4 border-green-200 bg-green-50">
                   <CheckCircle className="h-4 w-4 text-green-600" />
                   <AlertDescription className="text-green-800">
-                    Ready! You can confirm your enrollment.
+                    Ready! You will be enrolled in {selectedCourses.length} course{selectedCourses.length !== 1 ? 's' : ''}.
                   </AlertDescription>
                 </Alert>
               )}
               {selectedCourses.length === 0 && (
                 <Alert className="mt-4">
                   <AlertDescription>
-                    Please select at least one course to enroll.
+                    You will be unenrolled from all courses. Select courses to enroll.
                   </AlertDescription>
                 </Alert>
               )}
@@ -158,14 +170,14 @@ export default function EnrollmentPage() {
           <div className="text-center">
             <Button
               onClick={handleConfirmEnrollment}
-              disabled={selectedCourses.length === 0 || isLoading}
+              disabled={isLoading}
               size="lg"
               className="px-8"
             >
-              {isLoading ? "Confirming Enrollment..." : "Confirm Enrollment"}
+              {isLoading ? "Saving Changes..." : "Save Enrollment Changes"}
             </Button>
             {selectedCourses.length === 0 && (
-              <p className="text-sm text-muted-foreground mt-2">Select at least one course to proceed</p>
+              <p className="text-sm text-muted-foreground mt-2">You can save with no courses selected to unenroll from all</p>
             )}
           </div>
         </div>
@@ -173,3 +185,5 @@ export default function EnrollmentPage() {
     </div>
   )
 }
+
+export default EnrollmentPage

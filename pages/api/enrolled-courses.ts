@@ -1,11 +1,29 @@
 import type { NextApiRequest, NextApiResponse } from "next"
 import { connectToDatabase } from "@/lib/mongodb"
 import InstructorCourse from "@/models/InstructorCourse"
+import StudentLessonEnrollment from "@/models/StudentLessonEnrollment"
+import Lesson from "@/models/Lesson"
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   await connectToDatabase()
 
-  if (req.method === "POST") {
+  if (req.method === "GET") {
+    try {
+      const { studentId } = req.query
+      if (!studentId) {
+        return res.status(400).json({ error: "Missing studentId" })
+      }
+
+      // Get courses where student is enrolled
+      const enrolledCourses = await InstructorCourse.find({
+        studentsEnrolled: studentId
+      }).sort({ createdAt: -1 })
+      
+      res.status(200).json(enrolledCourses)
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch enrolled courses" })
+    }
+  } else if (req.method === "POST") {
     try {
       const { courseIds, studentId, action = "set" } = req.body
       if (!Array.isArray(courseIds) || !studentId) {
@@ -18,14 +36,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       // For each course, add or remove studentId as needed
       for (const course of allCourses) {
         const isSelected = courseIds.includes(course.id)
-        const isEnrolled = course.studentsEnrolled.includes(studentId)
+        const isEnrolled = course.studentsEnrolled.includes(studentId);
 
         if (isSelected && !isEnrolled) {
-          course.studentsEnrolled.push(studentId)
-          await course.save()
+          // Student is enrolling in this course
+          course.studentsEnrolled.push(studentId);
+          await course.save();
+          // Do NOT auto-enroll in lessons
         } else if (action === "set" && !isSelected && isEnrolled) {
-          course.studentsEnrolled = course.studentsEnrolled.filter((id: string) => id !== studentId)
-          await course.save()
+          // Student is unenrolling from this course
+          course.studentsEnrolled = course.studentsEnrolled.filter((id: string) => id !== studentId);
+          await course.save();
+          // Remove all lesson enrollments for this course and student
+          await StudentLessonEnrollment.deleteMany({
+            studentId: studentId,
+            courseId: course.id
+          });
         }
       }
 

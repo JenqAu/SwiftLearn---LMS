@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import { BookOpen, LogOut, GraduationCap, Users } from "lucide-react"
+import { BookOpen, LogOut, GraduationCap, Users, FileText } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { useRouter } from "next/navigation"
 
@@ -13,6 +13,7 @@ interface InstructorSidebarProps {
 
 const sidebarItems = [
   { id: "my-courses", label: "My Courses", icon: BookOpen },
+  { id: "my-lessons", label: "My Lessons", icon: FileText },
   { id: "my-classrooms", label: "My Classrooms", icon: Users }
 ]
 

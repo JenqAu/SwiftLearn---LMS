@@ -12,7 +12,7 @@ import Link from "next/link"
 
 function StudentDashboardContent() {
   const [activeTab, setActiveTab] = useState("my-courses")
-  const { enrolledCourses } = useEnrollment()
+  const { enrolledCourses, enrollInCourses } = useEnrollment()
   const { user } = useAuth()
   const [courses, setCourses] = useState<any[]>([])
   const [unenrolling, setUnenrolling] = useState<string | null>(null)
@@ -45,6 +45,10 @@ function StudentDashboardContent() {
         fetch(`/api/courses?studentId=${user.id}`)
           .then((res) => res.json())
           .then(setCourses)
+        // Also refresh enrolledCourses in context
+        if (enrollInCourses) {
+          await enrollInCourses(enrolledCourses.map(c => c.id).filter(id => id !== courseId))
+        }
       }
     } catch (error) {
       console.error('Failed to unenroll', error)
