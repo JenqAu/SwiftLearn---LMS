@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -42,8 +42,19 @@ export function AssignLessonModal({
   classroomName,
 }: AssignLessonModalProps) {
   const [selectedLessons, setSelectedLessons] = useState<string[]>([])
+  // Initialize selectedLessons with currentLessonIds when modal opens
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedLessons(currentLessonIds)
+    }
+  }, [isOpen, currentLessonIds])
   const [lessonsByCourse, setLessonsByCourse] = useState<Record<string, Lesson[]>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  // Create a stable reference for currentLessonIds to prevent infinite loops
+  const currentLessonIdsStr = useMemo(() => 
+    currentLessonIds.sort().join(','), [currentLessonIds]
+  )
 
   // Fetch lessons for all courses
   useEffect(() => {
@@ -58,19 +69,17 @@ export function AssignLessonModal({
         .then(results => {
           const lessonMap: Record<string, Lesson[]> = {}
           results.forEach(({ courseId, lessons }) => {
-            // Filter out lessons that are already assigned to this classroom
-            lessonMap[courseId] = lessons.filter((lesson: Lesson) => 
-              !currentLessonIds.includes(lesson.id)
-            )
+            // Show ALL lessons for the course, so user can unassign as well
+            lessonMap[courseId] = lessons
           })
           setLessonsByCourse(lessonMap)
         })
         .catch(console.error)
     }
-  }, [courses, isOpen, currentLessonIds])
+  }, [courses.length, isOpen, currentLessonIdsStr])
 
   const handleLessonToggle = (lessonId: string) => {
-    setSelectedLessons(prev => 
+    setSelectedLessons(prev =>
       prev.includes(lessonId)
         ? prev.filter(id => id !== lessonId)
         : [...prev, lessonId]
@@ -80,6 +89,8 @@ export function AssignLessonModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     
+    console.log('Submit triggered with lessons:', selectedLessons)
+    
     if (selectedLessons.length === 0) {
       alert("Please select at least one lesson to assign")
       return
@@ -87,6 +98,7 @@ export function AssignLessonModal({
 
     setIsSubmitting(true)
     try {
+      console.log('Calling onSubmit with lessons:', selectedLessons)
       await onSubmit(selectedLessons)
       setSelectedLessons([])
       onClose()
@@ -118,6 +130,12 @@ export function AssignLessonModal({
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Assign Additional Lessons to {classroomName}</DialogTitle>
+          {/* Debug info */}
+          <div className="text-xs text-gray-500">
+            Debug: Selected lessons count: {selectedLessons.length} | 
+            Available courses: {courses.length} | 
+            Lesson sets loaded: {Object.keys(lessonsByCourse).length}
+          </div>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -188,40 +206,33 @@ export function AssignLessonModal({
                           ) : (
                             <div className="grid gap-3 md:grid-cols-2">
                               {lessonsByCourse[course.id]?.map((lesson) => (
-                                <Card 
-                                  key={lesson.id} 
-                                  className={`cursor-pointer transition-all ${
-                                    selectedLessons.includes(lesson.id) 
-                                      ? 'ring-2 ring-blue-500 bg-blue-50' 
+                                <Card
+                                  key={lesson.id}
+                                  className={`transition-all cursor-pointer select-none ${
+                                    selectedLessons.includes(lesson.id)
+                                      ? 'ring-2 ring-blue-500 bg-blue-50'
                                       : 'hover:shadow-md'
                                   }`}
                                   onClick={() => handleLessonToggle(lesson.id)}
                                 >
                                   <CardContent className="p-4">
-                                    <div className="flex items-start gap-3">
-                                      <Checkbox
-                                        checked={selectedLessons.includes(lesson.id)}
-                                        onChange={() => handleLessonToggle(lesson.id)}
-                                        className="mt-1"
-                                      />
-                                      <div className="flex-1 min-w-0">
-                                        <h4 className="font-medium text-sm leading-tight">
-                                          {lesson.title}
-                                        </h4>
-                                        <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
-                                          {lesson.description}
-                                        </p>
-                                        <div className="flex items-center gap-2 mt-2">
-                                          <Badge variant="outline" className="text-xs">
-                                            {lesson.credits} credits
-                                          </Badge>
-                                          <Badge 
-                                            variant={lesson.status === 'published' ? 'default' : 'secondary'}
-                                            className="text-xs"
-                                          >
-                                            {lesson.status}
-                                          </Badge>
-                                        </div>
+                                    <div className="flex-1 min-w-0">
+                                      <h4 className="font-medium text-sm leading-tight">
+                                        {lesson.title}
+                                      </h4>
+                                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
+                                        {lesson.description}
+                                      </p>
+                                      <div className="flex items-center gap-2 mt-2">
+                                        <Badge variant="outline" className="text-xs">
+                                          {lesson.credits} credits
+                                        </Badge>
+                                        <Badge
+                                          variant={lesson.status === 'published' ? 'default' : 'secondary'}
+                                          className="text-xs"
+                                        >
+                                          {lesson.status}
+                                        </Badge>
                                       </div>
                                     </div>
                                   </CardContent>
@@ -244,7 +255,8 @@ export function AssignLessonModal({
             </Button>
             <Button 
               type="submit" 
-              disabled={isSubmitting || selectedLessons.length === 0}
+              disabled={isSubmitting}
+              className={selectedLessons.length === 0 ? "opacity-50" : ""}
             >
               {isSubmitting ? "Assigning..." : `Assign ${selectedLessons.length} Lesson${selectedLessons.length !== 1 ? 's' : ''}`}
             </Button>
