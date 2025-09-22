@@ -10,11 +10,23 @@ import { CheckCircle, Circle, BookOpen, Clock, Users } from "lucide-react"
 import { StudentSidebar } from "@/components/student/student-sidebar"
 import { useEnrollment } from "@/lib/enrollment-context"
 
+// Add Course type to match backend
+interface Course {
+  id: string;
+  title: string;
+  director: string;
+  status: string;
+  studentsEnrolled: string[];
+  // ...other fields as needed
+}
+
 export default function EnrollmentPage() {
   const router = useRouter()
   const { user } = useAuth()
   const { availableCourses } = useEnrollment()
+  const courses: Course[] = availableCourses as Course[];
   const [selectedCourses, setSelectedCourses] = useState<string[]>([])
+  const [initialEnrolledCourses, setInitialEnrolledCourses] = useState<string[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [activeTab, setActiveTab] = useState("my-courses")
 
@@ -23,18 +35,18 @@ export default function EnrollmentPage() {
   const totalCredits = selectedCourses.length * creditsPerCourse
 
   // Only show active courses for enrollment
-  const allCourses = availableCourses.filter((course) => course.status === "active")
+  const allCourses = (availableCourses as unknown as Course[]).filter((course) => course.status === "active")
 
   useEffect(() => {
-<<<<<<< HEAD
     if (user?.id) {
       fetch(`/api/courses?studentId=${user.id}`)
         .then((res) => res.json())
-        .then((data) => setSelectedCourses(data.map((c: any) => c.id)))
+        .then((data) => {
+          const ids = data.map((c: any) => c.id);
+          setSelectedCourses(ids);
+          setInitialEnrolledCourses(ids);
+        })
     }
-=======
-    // No pre-selection of enrolled courses - this page is for adding new enrollments
->>>>>>> 25b5c831847bbcfa53f7ba83cffdc61a94966471
   }, [user?.id])
 
   const handleCourseToggle = (courseId: string) => {
@@ -50,20 +62,32 @@ export default function EnrollmentPage() {
   const handleConfirmEnrollment = async () => {
     setIsLoading(true)
     try {
-      await fetch("/api/enrolled-courses", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-<<<<<<< HEAD
-        body: JSON.stringify({ courseIds: selectedCourses, studentId: user.id }),
-=======
-        body: JSON.stringify({ courseIds: selectedCourses, studentId: user.id, action: "add" }),
->>>>>>> 25b5c831847bbcfa53f7ba83cffdc61a94966471
-      })
-      router.push("/student/dashboard")
+      if (!user?.id) return;
+      // Find courses to add and remove
+      const toAdd = selectedCourses.filter(id => !initialEnrolledCourses.includes(id));
+      const toRemove = initialEnrolledCourses.filter(id => !selectedCourses.includes(id));
+
+      // Add new enrollments
+      if (toAdd.length > 0) {
+        await fetch("/api/enrolled-courses", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ courseIds: toAdd, studentId: user.id, action: "add" }),
+        });
+      }
+      // Remove unenrolled courses
+      if (toRemove.length > 0) {
+        await fetch("/api/enrolled-courses", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ courseIds: toRemove, studentId: user.id, action: "remove" }),
+        });
+      }
+      router.push("/student/dashboard");
     } catch (error) {
-      console.error("Enrollment failed:", error)
+      console.error("Enrollment failed:", error);
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
   }
 
@@ -77,11 +101,7 @@ export default function EnrollmentPage() {
           <div className="text-center mb-8">
             <h1 className="font-heading text-4xl font-bold text-foreground mb-4">Course Enrollment</h1>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-<<<<<<< HEAD
-              Select any number of courses to enroll. Each course is worth 30 credits.
-=======
               Browse available courses and enroll in any you like. Your existing enrollments will be preserved.
->>>>>>> 25b5c831847bbcfa53f7ba83cffdc61a94966471
             </p>
           </div>
 
@@ -131,6 +151,7 @@ export default function EnrollmentPage() {
           <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-8">
             {allCourses.map((course) => {
               const isSelected = selectedCourses.includes(course.id)
+
               return (
                 <Card
                   key={course.id}
@@ -145,9 +166,15 @@ export default function EnrollmentPage() {
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
                         <CardTitle className="font-heading text-lg leading-tight mb-2">{course.title}</CardTitle>
+
                         <div className="text-xs text-muted-foreground">
-                          Director: {course.director}
+                          Instructor: {course.director ?? 'N/A'}
                         </div>
+                        <div className="text-xs text-muted-foreground">
+                          Enrolled: {Array.isArray(course.studentsEnrolled) ? course.studentsEnrolled.length : 0} students
+                        </div>
+
+
                       </div>
                       <div className="ml-2 flex-shrink-0">
                         {isSelected ? (
@@ -160,9 +187,7 @@ export default function EnrollmentPage() {
                   </CardHeader>
                   <CardContent className="pt-0">
                     <div className="space-y-3">
-                      <div className="text-xs text-muted-foreground">
-                        Enrolled: {course.studentsEnrolled?.length || 0} students
-                      </div>
+
                     </div>
                   </CardContent>
                 </Card>
