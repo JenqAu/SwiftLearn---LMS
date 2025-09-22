@@ -45,7 +45,7 @@ export default function EnrollmentPage() {
   }
 
   const handleConfirmEnrollment = async () => {
-    if (selectedCourses.length !== maxCourses) {
+    if (selectedCourses.length === 0 || selectedCourses.length > maxCourses) {
       return
     }
 
@@ -76,7 +76,7 @@ export default function EnrollmentPage() {
           <div className="text-center mb-8">
             <h1 className="font-heading text-4xl font-bold text-foreground mb-4">Course Enrollment</h1>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              Select exactly 4 courses to complete your enrollment. Each course is worth 30 credits.
+              Select up to 4 courses to complete your enrollment. Each course is worth 30 credits.
             </p>
           </div>
 
@@ -117,7 +117,7 @@ export default function EnrollmentPage() {
               {selectedCourses.length > 0 && selectedCourses.length < maxCourses && (
                 <Alert className="mt-4">
                   <AlertDescription>
-                    Please select {maxCourses - selectedCourses.length} more course
+                    You can select {maxCourses - selectedCourses.length} more course
                     {maxCourses - selectedCourses.length !== 1 ? "s" : ""} to complete your enrollment.
                   </AlertDescription>
                 </Alert>
@@ -199,7 +199,7 @@ export default function EnrollmentPage() {
           <div className="text-center">
             <Button
               onClick={handleConfirmEnrollment}
-              disabled={selectedCourses.length !== maxCourses || isLoading}
+              disabled={selectedCourses.length === 0 || selectedCourses.length > maxCourses || isLoading}
               size="lg"
               className="px-8"
             >
@@ -207,7 +207,7 @@ export default function EnrollmentPage() {
             </Button>
 
             {selectedCourses.length !== maxCourses && (
-              <p className="text-sm text-muted-foreground mt-2">Select exactly {maxCourses} courses to proceed</p>
+              <p className="text-sm text-muted-foreground mt-2">Select at least 1 course to proceed</p>
             )}
           </div>
         </div>
