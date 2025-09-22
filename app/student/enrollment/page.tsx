@@ -26,15 +26,7 @@ export default function EnrollmentPage() {
   const allCourses = availableCourses.filter((course) => course.status === "active")
 
   useEffect(() => {
-<<<<<<< HEAD
-    if (user?.id) {
-      fetch(`/api/courses?studentId=${user.id}`)
-        .then((res) => res.json())
-        .then((data) => setSelectedCourses(data.map((c: any) => c.id)))
-    }
-=======
     // No pre-selection of enrolled courses - this page is for adding new enrollments
->>>>>>> 25b5c831847bbcfa53f7ba83cffdc61a94966471
   }, [user?.id])
 
   const handleCourseToggle = (courseId: string) => {
@@ -53,11 +45,7 @@ export default function EnrollmentPage() {
       await fetch("/api/enrolled-courses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-<<<<<<< HEAD
-        body: JSON.stringify({ courseIds: selectedCourses, studentId: user.id }),
-=======
         body: JSON.stringify({ courseIds: selectedCourses, studentId: user.id, action: "add" }),
->>>>>>> 25b5c831847bbcfa53f7ba83cffdc61a94966471
       })
       router.push("/student/dashboard")
     } catch (error) {
@@ -77,11 +65,7 @@ export default function EnrollmentPage() {
           <div className="text-center mb-8">
             <h1 className="font-heading text-4xl font-bold text-foreground mb-4">Course Enrollment</h1>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-<<<<<<< HEAD
-              Select any number of courses to enroll. Each course is worth 30 credits.
-=======
               Browse available courses and enroll in any you like. Your existing enrollments will be preserved.
->>>>>>> 25b5c831847bbcfa53f7ba83cffdc61a94966471
             </p>
           </div>
 

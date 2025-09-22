@@ -5,26 +5,21 @@ import { useParams } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-<<<<<<< HEAD
-import { useAuth } from "@/lib/auth-context"
-=======
 import { Progress } from "@/components/ui/progress"
 import { useAuth } from "@/lib/auth-context"
-import { BookOpen, FileText, Clock, Award, X } from "lucide-react"
->>>>>>> 25b5c831847bbcfa53f7ba83cffdc61a94966471
+import { BookOpen, FileText, Clock, Award, X, ArrowLeft, Users, Layers, CheckCircle } from "lucide-react"
+import { useRouter } from "next/navigation"
 
 export default function StudentCoursePage() {
   const params = useParams()
+  const router = useRouter()
   const { user } = useAuth()
   const [lessons, setLessons] = useState<any[]>([])
   const [enrolledLessons, setEnrolledLessons] = useState<any[]>([])
   const [selectedLessons, setSelectedLessons] = useState<string[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [isEnrolledInCourse, setIsEnrolledInCourse] = useState(false)
-<<<<<<< HEAD
-=======
   const [unenrollingLesson, setUnenrollingLesson] = useState<string | null>(null)
->>>>>>> 25b5c831847bbcfa53f7ba83cffdc61a94966471
   const courseId = params.courseId as string
 
   useEffect(() => {
@@ -74,8 +69,6 @@ export default function StudentCoursePage() {
   const isEnrolledInLesson = (lessonId: string) =>
     enrolledLessons.some((enrollment: any) => enrollment.lessonId === lessonId)
 
-<<<<<<< HEAD
-=======
   const handleUnenrollLesson = async (lessonId: string, e: React.MouseEvent) => {
     e.stopPropagation()
     if (!user?.id) return
@@ -103,31 +96,117 @@ export default function StudentCoursePage() {
     }
   }
 
->>>>>>> 25b5c831847bbcfa53f7ba83cffdc61a94966471
   return (
     <div className="p-8">
+      {/* Back to Dashboard Button */}
+      <div className="mb-6">
+        <Button
+          variant="outline"
+          onClick={() => router.push('/student/dashboard')}
+          className="flex items-center gap-2 hover:bg-primary/10 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Dashboard
+        </Button>
+      </div>
+
       <h1 className="text-2xl font-bold mb-6">Course Lessons</h1>
-      {!isEnrolledInCourse ? (
-        <div className="mb-8 text-red-600 font-semibold">
-          You must enroll in this course before you can enroll in its lessons.
+
+      {/* Quick Stats */}
+      {isEnrolledInCourse && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+          <Card className="text-center">
+            <CardContent className="pt-6">
+              <Layers className="w-8 h-8 mx-auto mb-2 text-blue-500" />
+              <div className="text-2xl font-bold">{lessons.length}</div>
+              <div className="text-sm text-muted-foreground">Total Lessons</div>
+            </CardContent>
+          </Card>
+          <Card className="text-center">
+            <CardContent className="pt-6">
+              <CheckCircle className="w-8 h-8 mx-auto mb-2 text-green-500" />
+              <div className="text-2xl font-bold">{enrolledLessons.length}</div>
+              <div className="text-sm text-muted-foreground">Enrolled Lessons</div>
+            </CardContent>
+          </Card>
+          <Card className="text-center">
+            <CardContent className="pt-6">
+              <Award className="w-8 h-8 mx-auto mb-2 text-yellow-500" />
+              <div className="text-2xl font-bold">
+                {enrolledLessons
+                  .filter(enrollment => enrollment.progress === 100)
+                  .reduce((sum, enrollment) => sum + (lessons.find(l => l.id === enrollment.lessonId)?.credits || 0), 0)}
+              </div>
+              <div className="text-sm text-muted-foreground">Earned Credits</div>
+            </CardContent>
+          </Card>
+          <Card className="text-center">
+            <CardContent className="pt-6">
+              <Clock className="w-8 h-8 mx-auto mb-2 text-purple-500" />
+              <div className="text-2xl font-bold">
+                {Math.round(enrolledLessons.reduce((sum, lesson) => sum + (lesson.progress || 0), 0) / Math.max(enrolledLessons.length, 1))}%
+              </div>
+              <div className="text-sm text-muted-foreground">Avg Progress</div>
+            </CardContent>
+          </Card>
         </div>
+      )}
+
+      {!isEnrolledInCourse ? (
+        <Card className="max-w-2xl mx-auto text-center p-8 border-dashed">
+          <CardContent>
+            <BookOpen className="w-16 h-16 mx-auto mb-4 text-muted-foreground" />
+            <h3 className="text-xl font-semibold mb-2">Not Enrolled Yet</h3>
+            <p className="text-muted-foreground mb-6">
+              You need to enroll in this course first before you can access the lessons.
+            </p>
+            <Button onClick={() => router.push('/student/enrollment')} className="mr-4">
+              Browse Courses
+            </Button>
+            <Button variant="outline" onClick={() => router.push('/student/dashboard')}>
+              Back to Dashboard
+            </Button>
+          </CardContent>
+        </Card>
       ) : (
         <>
+          {/* Lessons Header */}
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-xl font-semibold flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-primary" />
+              Available Lessons
+              <span className="text-sm text-muted-foreground font-normal">
+                ({lessons.length} total)
+              </span>
+            </h2>
+            {selectedLessons.length > 0 && (
+              <div className="text-sm text-muted-foreground">
+                {selectedLessons.length} lesson{selectedLessons.length !== 1 ? 's' : ''} selected
+              </div>
+            )}
+          </div>
+
           {selectedLessons.length > 0 && (
-            <div className="mb-4">
-              <Button onClick={handleEnrollInLessons} disabled={isLoading}>
-                {isLoading ? "Enrolling..." : "Enroll in Selected Lessons"}
-              </Button>
+            <div className="mb-6 p-4 bg-primary/5 rounded-lg border border-primary/20">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-semibold text-primary">Ready to Enroll</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Enroll in {selectedLessons.length} lesson{selectedLessons.length !== 1 ? 's' : ''} to start learning
+                  </p>
+                </div>
+                <Button onClick={handleEnrollInLessons} disabled={isLoading} size="lg">
+                  {isLoading ? "Enrolling..." : `Enroll in ${selectedLessons.length} Lesson${selectedLessons.length !== 1 ? 's' : ''}`}
+                </Button>
+              </div>
             </div>
           )}
+
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {lessons.map((lesson) => {
               const isEnrolled = isEnrolledInLesson(lesson.id)
               const isSelected = selectedLessons.includes(lesson.id)
-<<<<<<< HEAD
-=======
               const enrollment = enrolledLessons.find((e: any) => e.lessonId === lesson.id)
->>>>>>> 25b5c831847bbcfa53f7ba83cffdc61a94966471
               return (
                 <Card
                   key={lesson.id}
@@ -141,19 +220,6 @@ export default function StudentCoursePage() {
                   onClick={() => isEnrolledInCourse && !isEnrolled && handleLessonToggle(lesson.id)}
                 >
                   <CardHeader>
-<<<<<<< HEAD
-                    <CardTitle>{lesson.title}</CardTitle>
-                    <div className="flex items-center gap-2 mt-2">
-                      <span className="text-xs text-muted-foreground">Unit: {lesson.id}</span>
-                      <Badge
-                        className={
-                          lesson.status === "published"
-                            ? "bg-green-100 text-green-800"
-                            : "bg-orange-100 text-orange-800"
-                        }
-                      >
-                        {lesson.status}
-=======
                     <div className="flex items-start justify-between">
                       <CardTitle className="text-lg">{lesson.title}</CardTitle>
                       {isEnrolled && (
@@ -183,21 +249,10 @@ export default function StudentCoursePage() {
                       <span className="text-sm text-muted-foreground">Unit: {lesson.id}</span>
                       <Badge variant="outline" className="text-xs">
                         {lesson.credits} Credits
->>>>>>> 25b5c831847bbcfa53f7ba83cffdc61a94966471
                       </Badge>
                     </div>
                   </CardHeader>
                   <CardContent>
-<<<<<<< HEAD
-                    <div className="text-xs text-muted-foreground">
-                      Designer: {lesson.designer}
-                      <br />
-                      Estimated Effort: {lesson.estimatedEffortPerWeek}h/week
-                      <br />
-                      Assignments: {lesson.assignmentList?.length || 0}
-                      <br />
-                      Created: {lesson.createdAt ? new Date(lesson.createdAt).toLocaleDateString() : ""}
-=======
                     <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
                       {lesson.description}
                     </p>
@@ -226,13 +281,44 @@ export default function StudentCoursePage() {
                     )}
                     <div className="text-xs text-muted-foreground">
                       Designer: {lesson.designer}
->>>>>>> 25b5c831847bbcfa53f7ba83cffdc61a94966471
                     </div>
                   </CardContent>
                 </Card>
               )
             })}
           </div>
+
+          {/* Progress Summary */}
+          {enrolledLessons.length > 0 && (
+            <Card className="mt-8 bg-gradient-to-r from-green-50 to-blue-50 border-green-200">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-green-800">
+                  <CheckCircle className="w-5 h-5" />
+                  Your Progress
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid md:grid-cols-3 gap-4">
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-green-600">{enrolledLessons.length}</div>
+                    <div className="text-sm text-green-700">Lessons Started</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-blue-600">
+                      {enrolledLessons.filter(e => e.progress === 100).length}
+                    </div>
+                    <div className="text-sm text-blue-700">Lessons Completed</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-purple-600">
+                      {Math.round(enrolledLessons.reduce((sum, e) => sum + (e.progress || 0), 0) / enrolledLessons.length)}%
+                    </div>
+                    <div className="text-sm text-purple-700">Average Progress</div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </>
       )}
     </div>
