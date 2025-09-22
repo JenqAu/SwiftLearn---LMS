@@ -40,6 +40,7 @@ interface EnrollmentContextType {
   availableCourses: Course[]
   enrollInCourses: (courseIds: string[]) => Promise<void>
   isEnrolled: (courseId: string) => boolean
+  unenrollFromCourse: (courseId: string) => Promise<void>
   addNewCourse: (course: Course) => void
   instructorCourses: Record<string, InstructorCourse[]>
   addInstructorCourse: (instructorId: string, course: InstructorCourse) => void
@@ -163,6 +164,32 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
     setAvailableCourses((prev) => [...prev, newCourse])
   }
 
+  const unenrollFromCourse = async (courseId: string) => {
+    if (!user) {
+      throw new Error("User must be logged in to unenroll")
+    }
+
+    try {
+      const res = await fetch(`/api/enrolled-courses?studentId=${user.id}&courseId=${courseId}`, {
+        method: "DELETE",
+      })
+
+      if (!res.ok) {
+        throw new Error("Failed to unenroll from course")
+      }
+
+      // Refresh enrolled courses after unenrolling
+      const refreshRes = await fetch(`/api/enrolled-courses?studentId=${user.id}`)
+      if (refreshRes.ok) {
+        const data = await refreshRes.json()
+        setEnrolledCourses(Array.isArray(data) ? data : [])
+      }
+    }   catch (error) {
+      console.error("Unenrollment failed:", error)
+      throw error
+    }
+  }
+
   const addInstructorCourse = async (instructorEmail: string, course: InstructorCourse) => {
     const key = normalize(instructorEmail)
     const res = await fetch("/api/instructor-courses", {
@@ -241,6 +268,7 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
         enrolledCourses,
         availableCourses,
         enrollInCourses,
+        unenrollFromCourse,
         isEnrolled,
         addNewCourse,
         instructorCourses,

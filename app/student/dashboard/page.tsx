@@ -1,4 +1,5 @@
 "use client"
+
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
@@ -14,8 +15,19 @@ import { ThemeToggle } from "@/components/theme-toggle"
 
 function StudentDashboardContent() {
   const [activeTab, setActiveTab] = useState("my-courses")
-  const { enrolledCourses } = useEnrollment()
+  const { enrolledCourses, unenrollFromCourse } = useEnrollment()
   const { user } = useAuth()
+
+  const handleUnenroll = async (courseId: string, courseTitle: string) => {
+    if (confirm(`Are you sure you want to unenroll from "${courseTitle}"?`)) {
+      try {
+        await unenrollFromCourse(courseId)
+      } catch (error) {
+        console.error("Failed to unenroll:", error)
+        alert("Unenrollment failed. Please try again.")
+      }
+    }
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-muted flex">
@@ -33,7 +45,7 @@ function StudentDashboardContent() {
                 Continue your learning journey with SwiftLearn
               </p>
             </div>
-            
+
             {/* Toggle aligned right */}
             <ThemeToggle />
           </div>
@@ -67,7 +79,10 @@ function StudentDashboardContent() {
               ) : (
                 <div className="space-y-6">
                   {enrolledCourses.map((course) => (
-                    <div key={course.id} className="border rounded-lg p-4 hover:bg-muted/50 transition-colors">
+                    <div
+                      key={course.id}
+                      className="border rounded-lg p-4 hover:bg-muted/50 transition-colors"
+                    >
                       <div className="flex items-start justify-between mb-3">
                         <div>
                           <h3 className="font-heading font-semibold text-lg">{course.title}</h3>
@@ -92,10 +107,19 @@ function StudentDashboardContent() {
                             </span>
                             <span className="text-orange-600 font-medium">{course.nextDeadline}</span>
                           </div>
-                          <Button size="sm" variant="outline">
-                            <PlayCircle className="w-4 h-4 mr-2" />
-                            Continue
-                          </Button>
+                          <div className="flex gap-2">
+                            <Button size="sm" variant="outline">
+                              <PlayCircle className="w-4 h-4 mr-2" />
+                              Continue
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => handleUnenroll(course.id, course.title)}
+                            >
+                              Unenroll
+                            </Button>
+                          </div>
                         </div>
                       </div>
                     </div>

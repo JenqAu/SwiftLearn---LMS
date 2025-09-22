@@ -5,7 +5,7 @@ import InstructorCourse from "@/models/InstructorCourse"
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   await connectToDatabase()
-  
+
   if (req.method === "GET") {
     try {
       const { studentId } = req.query
@@ -54,17 +54,41 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       )
 
       // Calculate completed lessons based on progress
-      enrolledCourses.forEach(async (course) => {
+      for (const course of enrolledCourses) {
         const completedLessons = Math.floor((course.progress / 100) * course.totalLessons)
         await EnrolledCourse.findByIdAndUpdate(course._id, { completedLessons })
-      })
+      }
 
       res.status(201).json(enrolledCourses)
     } catch (error) {
       console.error("Enrollment error:", error)
       res.status(500).json({ error: "Failed to enroll in courses" })
     }
-  } 
+  }
+  else if (req.method === "DELETE") {
+    try {
+      const { studentId, courseId } = req.query
+
+      if (!studentId || !courseId) {
+        return res.status(400).json({ error: "Missing studentId or courseId" })
+      }
+
+      // Delete only the specific course for the student
+      const deleted = await EnrolledCourse.findOneAndDelete({
+        studentId: String(studentId),
+        id: String(courseId),
+      })
+
+      if (!deleted) {
+        return res.status(404).json({ error: "Enrollment not found" })
+      }
+
+      res.status(200).json({ success: true })
+    } catch (error) {
+      console.error("Unenrollment error:", error)
+      res.status(500).json({ error: "Failed to unenroll from course" })
+    }
+  }
   else {
     res.status(405).json({ error: "Method not allowed" })
   }
