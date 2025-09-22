@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import { BookOpen, LogOut, GraduationCap } from "lucide-react"
+import { BookOpen, LogOut, GraduationCap, Users } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { useRouter } from "next/navigation"
 
@@ -11,7 +11,10 @@ interface InstructorSidebarProps {
   onTabChange: (tab: string) => void
 }
 
-const sidebarItems = [{ id: "my-courses", label: "My Courses", icon: BookOpen }]
+const sidebarItems = [
+  { id: "my-courses", label: "My Courses", icon: BookOpen },
+  { id: "my-classrooms", label: "My Classrooms", icon: Users }
+]
 
 export function InstructorSidebar({ activeTab, onTabChange }: InstructorSidebarProps) {
   const { logout } = useAuth()
