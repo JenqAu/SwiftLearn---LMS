@@ -56,9 +56,6 @@ function EnrollmentPage() {
   }
 
   const handleConfirmEnrollment = async () => {
-    if (selectedCourses.length === 0 || selectedCourses.length > maxCourses) {
-      return
-    }
 
     setIsLoading(true)
     try {
