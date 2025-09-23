@@ -5,9 +5,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/lib/auth-context"
-import { FileText, BookOpen, Clock, Award, Users, Edit, Trash2, AlertTriangle } from "lucide-react"
+import { FileText, BookOpen, Clock, Award, Users, Edit, Trash2, AlertTriangle, Plus } from "lucide-react"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
 import { EditLessonModal } from "./edit-lesson-modal"
+import { CreateLessonModal } from "./create-lesson-modal-general"
 
 interface Lesson {
   id: string
@@ -31,88 +32,65 @@ export function MyLessons() {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [editingLesson, setEditingLesson] = useState<any>(null)
   const [deletingLessonId, setDeletingLessonId] = useState<string | null>(null)
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
 
   useEffect(() => {
-    if (user?.email) {
+    if (user?.firstName && user?.lastName) {
       fetchLessons()
       fetchCourses()
     }
-  }, [user?.email])
+  }, [user?.firstName, user?.lastName])
 
   const fetchLessons = async () => {
     try {
       setLoading(true)
-      // Always use email for designer filter (for new lessons)
-      const instructorEmail = user?.email || ""
-
-      // Also try full name format for backward compatibility with existing lessons
+      // Use full name for designer filter
       const instructorFullName = (user?.firstName && user?.lastName)
         ? `${user.firstName} ${user.lastName}`
         : ""
 
-      // Get all lessons created by this instructor (try both email and full name)
-      let allLessonsData: any[] = []
+      console.log("Fetching lessons with full name:", instructorFullName)
+      const res = await fetch(`/api/lessons?designer=${encodeURIComponent(instructorFullName)}`)
+      if (res.ok) {
+        const lessonsData = await res.json()
+        console.log("Found lessons:", lessonsData.length)
 
-      // First try with email
-      console.log("Fetching lessons with email:", instructorEmail)
-      const emailRes = await fetch(`/api/lessons?designer=${encodeURIComponent(instructorEmail)}`)
-      if (emailRes.ok) {
-        const emailLessons = await emailRes.json()
-        console.log("Found lessons with email:", emailLessons.length)
-        allLessonsData = [...allLessonsData, ...emailLessons]
-      }
-
-      // Also try with full name (for existing lessons)
-      if (instructorFullName) {
-        console.log("Fetching lessons with full name:", instructorFullName)
-        const nameRes = await fetch(`/api/lessons?designer=${encodeURIComponent(instructorFullName)}`)
-        if (nameRes.ok) {
-          const nameLessons = await nameRes.json()
-          console.log("Found lessons with full name:", nameLessons.length)
-          allLessonsData = [...allLessonsData, ...nameLessons]
+        if (lessonsData.length === 0) {
+          setLessons([])
+          setLoading(false)
+          return
         }
-      }
 
-      // Remove duplicates based on lesson ID
-      const uniqueLessons = allLessonsData.filter((lesson, index, self) =>
-        index === self.findIndex(l => l.id === lesson.id)
-      )
+        // Get course information for each lesson
+        const courseIds = [...new Set(lessonsData.map((lesson: any) => lesson.courseId).filter(Boolean))]
+        const coursesRes = await fetch(`/api/courses?ids=${courseIds.join(',')}`)
+        const coursesData = await coursesRes.json()
 
-      console.log("Total unique lessons found:", uniqueLessons.length)
+        // Create course lookup map
+        const courseMap = coursesData.reduce((acc: any, course: any) => {
+          acc[course.id] = course
+          return acc
+        }, {})
 
-      if (uniqueLessons.length === 0) {
+        // Enrich lessons with course information
+        const enrichedLessons = lessonsData.map((lesson: any) => ({
+          id: lesson.id,
+          title: lesson.title,
+          description: lesson.description,
+          courseId: lesson.courseId,
+          courseTitle: lesson.courseId ? courseMap[lesson.courseId]?.title || "Unknown Course" : "Unassigned",
+          status: lesson.status,
+          credits: lesson.credits,
+          estimatedEffortPerWeek: lesson.estimatedEffortPerWeek,
+          designer: lesson.designer,
+          allocatedClassrooms: lesson.allocatedClassrooms || [],
+          createdAt: lesson.createdAt || new Date().toISOString()
+        }))
+
+        setLessons(enrichedLessons)
+      } else {
         setLessons([])
-        setLoading(false)
-        return
       }
-
-      // Get course information for each lesson
-      const courseIds = [...new Set(uniqueLessons.map((lesson: any) => lesson.courseId))]
-      const coursesRes = await fetch(`/api/courses?ids=${courseIds.join(',')}`)
-      const coursesData = await coursesRes.json()
-
-      // Create course lookup map
-      const courseMap = coursesData.reduce((acc: any, course: any) => {
-        acc[course.id] = course
-        return acc
-      }, {})
-
-      // Enrich lessons with course information
-      const enrichedLessons = uniqueLessons.map((lesson: any) => ({
-        id: lesson.id,
-        title: lesson.title,
-        description: lesson.description,
-        courseId: lesson.courseId,
-        courseTitle: courseMap[lesson.courseId]?.title || "Unknown Course",
-        status: lesson.status,
-        credits: lesson.credits,
-        estimatedEffortPerWeek: lesson.estimatedEffortPerWeek,
-        designer: lesson.designer,
-        allocatedClassrooms: lesson.allocatedClassrooms || [],
-        createdAt: lesson.createdAt || new Date().toISOString()
-      }))
-
-      setLessons(enrichedLessons)
     } catch (error) {
       console.error('Failed to fetch lessons:', error)
       setLessons([])
@@ -123,8 +101,10 @@ export function MyLessons() {
 
   const fetchCourses = async () => {
     try {
-      const instructorEmail = user?.email || ""
-      const res = await fetch(`/api/instructor-courses?director=${encodeURIComponent(instructorEmail)}`)
+      const instructorFullName = (user?.firstName && user?.lastName)
+        ? `${user.firstName} ${user.lastName}`
+        : ""
+      const res = await fetch(`/api/instructor-courses?director=${encodeURIComponent(instructorFullName)}`)
       if (res.ok) {
         const data = await res.json()
         setCourses(data)
@@ -172,18 +152,26 @@ export function MyLessons() {
       if (res.ok) {
         const updatedLesson = await res.json()
         // Update the lesson in the local state
-        setLessons(prev => prev.map(lesson =>
-          lesson.id === editingLesson.id
-            ? {
-                ...lesson,
-                title: updatedLesson.title,
-                description: updatedLesson.description,
-                status: updatedLesson.status,
-                credits: updatedLesson.credits,
-                estimatedEffortPerWeek: updatedLesson.estimatedEffortPerWeek,
-              }
-            : lesson
-        ))
+        setLessons(prev => prev.map(lesson => {
+          if (lesson.id === editingLesson.id) {
+            const courseMap = courses.reduce((acc: any, course: any) => {
+              acc[course.id] = course
+              return acc
+            }, {})
+
+            return {
+              ...lesson,
+              title: updatedLesson.title,
+              description: updatedLesson.description,
+              status: updatedLesson.status,
+              credits: updatedLesson.credits,
+              estimatedEffortPerWeek: updatedLesson.estimatedEffortPerWeek,
+              courseId: updatedLesson.courseId,
+              courseTitle: updatedLesson.courseId ? courseMap[updatedLesson.courseId]?.title || "Unknown Course" : "Unassigned",
+            }
+          }
+          return lesson
+        }))
         setIsEditModalOpen(false)
         setEditingLesson(null)
       } else {
@@ -218,6 +206,53 @@ export function MyLessons() {
     }
   }
 
+  const handleCreateLesson = async (lessonData: any) => {
+    try {
+      const instructorFullName = (user?.firstName && user?.lastName)
+        ? `${user.firstName} ${user.lastName}`
+        : "Designer"
+
+      const res = await fetch("/api/lessons", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...lessonData,
+          designer: instructorFullName,
+        }),
+      })
+
+      if (res.ok) {
+        const newLesson = await res.json()
+        // Add the new lesson to the list
+        const courseMap = courses.reduce((acc: any, course: any) => {
+          acc[course.id] = course
+          return acc
+        }, {})
+
+        const enrichedLesson = {
+          id: newLesson.id,
+          title: newLesson.title,
+          description: newLesson.description,
+          courseId: newLesson.courseId,
+          courseTitle: newLesson.courseId ? courseMap[newLesson.courseId]?.title || "Unknown Course" : "Unassigned",
+          status: newLesson.status,
+          credits: newLesson.credits,
+          estimatedEffortPerWeek: newLesson.estimatedEffortPerWeek,
+          designer: newLesson.designer,
+          allocatedClassrooms: newLesson.allocatedClassrooms || [],
+          createdAt: newLesson.createdAt || new Date().toISOString()
+        }
+
+        setLessons(prev => [enrichedLesson, ...prev])
+        setIsCreateModalOpen(false)
+      } else {
+        console.error("Failed to create lesson")
+      }
+    } catch (error) {
+      console.error("Error creating lesson:", error)
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -228,6 +263,10 @@ export function MyLessons() {
             All lessons you've created across your courses
           </p>
         </div>
+        <Button onClick={() => setIsCreateModalOpen(true)} className="flex items-center gap-2">
+          <Plus className="w-4 h-4" />
+          Create Lesson
+        </Button>
       </div>
 
       {loading ? (
@@ -239,11 +278,15 @@ export function MyLessons() {
         <div className="text-center py-16">
           <FileText className="w-16 h-16 mx-auto mb-4 text-muted-foreground" />
           <h3 className="text-xl font-semibold mb-2">No Lessons Created</h3>
-          <p className="text-muted-foreground">
+          <p className="text-muted-foreground mb-4">
             You haven't created any lessons yet.
             <br />
-            Start by creating a course, then add lessons to it.
+            Start by creating your first lesson!
           </p>
+          <Button onClick={() => setIsCreateModalOpen(true)} className="flex items-center gap-2">
+            <Plus className="w-4 h-4" />
+            Create Your First Lesson
+          </Button>
         </div>
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -319,7 +362,8 @@ export function MyLessons() {
         }}
         onSubmit={handleUpdateLesson}
         lesson={editingLesson}
-        designer={user?.email || ""}
+        designer={(user?.firstName && user?.lastName) ? `${user.firstName} ${user.lastName}` : ""}
+        courses={courses}
       />
 
       <AlertDialog open={!!deletingLessonId} onOpenChange={() => setDeletingLessonId(null)}>
@@ -341,6 +385,14 @@ export function MyLessons() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <CreateLessonModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onSubmit={handleCreateLesson}
+        designer={(user?.firstName && user?.lastName) ? `${user.firstName} ${user.lastName}` : ""}
+        courses={courses}
+      />
     </div>
   )
 }

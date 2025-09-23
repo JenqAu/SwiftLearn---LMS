@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 interface EditLessonModalProps {
   isOpen: boolean
@@ -13,6 +14,7 @@ interface EditLessonModalProps {
   onSubmit: (lesson: any) => void
   lesson: any
   designer: string
+  courses: any[] // Array of courses for the instructor
 }
 
 export function EditLessonModal({
@@ -21,6 +23,7 @@ export function EditLessonModal({
   onSubmit,
   lesson,
   designer,
+  courses,
 }: EditLessonModalProps) {
   const [id, setId] = useState("")
   const [title, setTitle] = useState("")
@@ -36,6 +39,7 @@ export function EditLessonModal({
   const [status, setStatus] = useState<"draft" | "published">("draft")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [credits, setCredits] = useState<number | "">("")
+  const [selectedCourseId, setSelectedCourseId] = useState<string>("")
 
   // Populate form when lesson changes
   useEffect(() => {
@@ -50,6 +54,7 @@ export function EditLessonModal({
       setAssignmentList(lesson.assignmentList || [])
       setStatus(lesson.status || "draft")
       setCredits(lesson.credits || "")
+      setSelectedCourseId(lesson.courseId || "")
     }
   }, [lesson, isOpen])
 
@@ -67,6 +72,7 @@ export function EditLessonModal({
     setAssignmentInput("")
     setStatus("draft")
     setCredits("")
+    setSelectedCourseId("")
   }
 
   const handleAddReading = () => {
@@ -104,7 +110,7 @@ export function EditLessonModal({
       designer,
       status,
       assignmentList,
-      courseId: lesson.courseId,
+      courseId: selectedCourseId === "unassigned" ? undefined : selectedCourseId || undefined,
       credits: credits === "" ? undefined : credits,
     })
     setIsSubmitting(false)
@@ -136,6 +142,22 @@ export function EditLessonModal({
             onChange={(e) => setTitle(e.target.value)}
             required
           />
+
+          {/* Course Selection */}
+          <label className="block text-sm font-medium mb-1">Assign to Course</label>
+          <Select value={selectedCourseId} onValueChange={setSelectedCourseId}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Select a course (or leave unassigned)" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="unassigned">Unassigned</SelectItem>
+              {courses.map((course) => (
+                <SelectItem key={course.id} value={course.id}>
+                  {course.title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
           {/* Lesson Description */}
           <label htmlFor="lesson-description" className="block text-sm font-medium mb-1">Lesson Description</label>

@@ -31,6 +31,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(400).json({ error: "Missing courseIds or studentId" })
       }
 
+      // Validate enrollment limits
+      const selectedCount = courseIds.length
+      if (selectedCount > 4) {
+        return res.status(400).json({ 
+          error: "Maximum enrollment limit exceeded. Students can enroll in a maximum of 4 courses." 
+        })
+      }
+      if (selectedCount < 1) {
+        return res.status(400).json({ 
+          error: "Minimum enrollment requirement not met. Students must enroll in at least 1 course." 
+        })
+      }
+
       // Get all courses
       const allCourses = await InstructorCourse.find({})
 

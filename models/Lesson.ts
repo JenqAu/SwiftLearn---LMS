@@ -2,7 +2,7 @@ import mongoose from "mongoose"
 
 const LessonSchema = new mongoose.Schema({
   id: { type: String, required: true }, // Unit identifier
-  courseId: { type: String, required: true },
+  courseId: { type: String, required: false }, // Optional - can be unassigned
   title: { type: String, required: true },
   description: { type: String, required: true },
   objective: { type: String, required: true },
