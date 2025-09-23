@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge"
 import { StudentSidebar } from "@/components/student/student-sidebar"
 import { useAuth } from "@/lib/auth-context"
 import { FileText, BookOpen, Clock, Award, Calendar } from "lucide-react"
+import { ThemeToggle } from "@/components/theme-toggle"
+
 
 interface Lesson {
   id: string
@@ -118,14 +120,17 @@ function StudentLessonsContent() {
 
       <div className="flex-1">
         <div className="container mx-auto px-4 py-8">
-          {/* Header */}
-          <div className="mb-8">
-            <h1 className="font-heading text-4xl font-bold text-foreground mb-2">
-              My Lessons
-            </h1>
-            <p className="text-lg text-muted-foreground">
-              All lessons you're enrolled in
-            </p>
+          {/* Header with toggle */}
+          <div className="mb-8 flex items-center justify-between">
+            <div>
+              <h1 className="font-heading text-4xl font-bold text-foreground mb-2">
+                My Lessons
+              </h1>
+              <p className="text-lg text-muted-foreground">
+                All lessons you're enrolled in
+              </p>
+            </div>
+            <ThemeToggle />
           </div>
 
           {loading ? (
