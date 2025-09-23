@@ -17,7 +17,7 @@ export default function LoginPage() {
   const searchParams = useSearchParams()
   const { login } = useAuth()
 
-  const selectedRole = searchParams.get("role") || ""
+  const selectedRole = searchParams?.get("role") || ""
 
   const [formData, setFormData] = useState({
     email: "",

@@ -1,131 +1,89 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import Link from "next/link"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Plus, Users, Clock } from "lucide-react"
+import { Plus, Pencil, Trash2 } from "lucide-react"
 import { CreateCourseModal } from "./create-course-modal"
-import { useEnrollment } from "@/lib/enrollment-context"
 import { useAuth } from "@/lib/auth-context"
+import { Users, Clock, Award, Info, User } from "lucide-react"
 
 export function MyCourses() {
   const { user } = useAuth()
-  const [courses, setCourses] = useState([])
+  const [courses, setCourses] = useState<any[]>([])
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
-  const { addNewCourse, instructorCourses, addInstructorCourse, deleteInstructorCourse, updateInstructorCourse } = useEnrollment()
-  const [editingCourse, setEditingCourse] = useState<null | Course>(null)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
+  const [editingCourse, setEditingCourse] = useState<any | null>(null)
 
   useEffect(() => {
-    const key = user?.email?.trim().toLowerCase()
-    if (key && instructorCourses[key]) {
-      setCourses(instructorCourses[key])
-    } else {
-      setCourses([])
+    const director =
+      (user?.firstName && user?.lastName)
+        ? `${user.firstName} ${user.lastName}`
+        : user?.email || ""
+    if (director) {
+      fetch(`/api/instructor-courses?director=${encodeURIComponent(director)}`)
+        .then(res => res.json())
+        .then(setCourses)
     }
-  }, [user?.email, instructorCourses])
+  }, [user?.firstName, user?.lastName, user?.email])
 
-  const handleCreateCourse = (courseData: {
-    title: string
-    description: string
-    credits: number
-  }) => {
-    const newCourse = {
-      id: `course-${Date.now()}`,
-      ...courseData,
-      students: 0,
-      status: "Draft" as const,
-      duration: "12 weeks",
-      createdAt: new Date().toISOString().split("T")[0],
+  const handleCreateCourse = async (courseData: { id: string; title: string; status: string }) => {
+    // Use full name if available, fallback to email
+    const director =
+      (user?.firstName && user?.lastName)
+        ? `${user.firstName} ${user.lastName}`
+        : user?.email || "Director"
+    const res = await fetch("/api/instructor-courses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...courseData,
+        director, // <-- full name here
+        studentsEnrolled: [],
+        classrooms: [],
+        lessons: [],
+        totalCredit: 0,
+      }),
+    })
+    if (res.ok) {
+      const newCourse = await res.json()
+      setCourses((prev) => [...prev, newCourse])
     }
-
-    const updatedCourses = [...courses, newCourse]
-    setCourses(updatedCourses)
-
-    if (user?.id) {
-      const instructorKey = user?.email?.trim().toLowerCase()
-      if (instructorKey) addInstructorCourse(instructorKey, { ...newCourse, instructor: instructorKey })
-    }
-
-    const availableCourse = {
-      id: newCourse.id,
-      title: newCourse.title,
-      description: newCourse.description,
-      instructor: user?.email?.trim().toLowerCase() || user?.lastName || "Instructor",
-      credits: newCourse.credits,
-      duration: newCourse.duration,
-      students: 0,
-      rating: 4.5,
-      difficulty: "Beginner",
-      category: "General",
-    }
-
-    addNewCourse(availableCourse)
     setIsCreateModalOpen(false)
   }
 
-  const handleDelete = async (courseId: string) => {
-    const instructorKey = user?.email?.trim().toLowerCase()
-    if (!instructorKey) return
-    if (!confirm("Delete this course? This action cannot be undone.")) return
-
-    try {
-      // optimistic UI remove for snappy response
-      setCourses((prev) => prev.filter((c: any) => c.id !== courseId))
-
-      // perform delete via provider (server)
-      await deleteInstructorCourse(instructorKey, courseId)
-
-      // reload authoritative list from the server to avoid cache inconsistencies
-      const res = await fetch(`/api/instructor-courses?instructor=${encodeURIComponent(instructorKey)}`)
-      if (res.ok) {
-        const data = await res.json()
-        setCourses(data)
-      } else {
-        console.error("Failed to reload courses after delete:", res.status)
-      }
-    } catch (err) {
-      console.error("Delete course failed:", err)
-      // restore from server if error
-      try {
-        const res = await fetch(`/api/instructor-courses?instructor=${encodeURIComponent(instructorKey)}`)
-        if (res.ok) setCourses(await res.json())
-      } catch (e) {
-        console.error("Failed to restore courses after delete error:", e)
-      }
+  const handleEditCourse = async (courseData: any) => {
+    const director =
+      (user?.firstName && user?.lastName)
+        ? `${user.firstName} ${user.lastName}`
+        : user?.email || "Director"
+    const res = await fetch("/api/instructor-courses", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...courseData,
+        director,
+      }),
+    })
+    if (res.ok) {
+      const updated = await res.json()
+      setCourses((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
     }
+    setIsEditModalOpen(false)
+    setEditingCourse(null)
   }
 
-  // edit submit handler
-  const handleEditSubmit = async (data: { title: string; description: string; credits: number }) => {
-    if (!editingCourse || !user?.email) return
-    const instructorKey = user.email.trim().toLowerCase()
-    try {
-      const saved = await updateInstructorCourse(instructorKey, editingCourse.id, {
-        ...editingCourse,
-        title: data.title,
-        description: data.description,
-        credits: data.credits,
-      })
-      // update local UI
-      setCourses((prev) => prev.map((c: any) => (c.id === saved.id ? saved : c)))
-    } catch (err) {
-      console.error("Update failed:", err)
-    } finally {
-      setEditingCourse(null)
-      setIsEditModalOpen(false)
-    }
-  }
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "Active":
-        return "bg-green-100 text-green-800"
-      case "Draft":
-        return "bg-yellow-100 text-yellow-800"
-      default:
-        return "bg-gray-100 text-gray-800"
+  const handleDeleteCourse = async (courseId: string) => {
+    if (!window.confirm("Are you sure you want to delete this course?")) return
+    const res = await fetch(`/api/instructor-courses`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: courseId }),
+    })
+    if (res.ok) {
+      setCourses((prev) => prev.filter((c) => c.id !== courseId))
     }
   }
 
@@ -145,49 +103,78 @@ export function MyCourses() {
       {/* Courses Grid */}
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
         {courses.map((course) => (
-          <Card key={course.id} className="hover:shadow-lg transition-shadow">
-            <CardHeader>
-              <div className="flex items-start justify-between">
-                <div className="flex-1">
-                  <CardTitle className="font-heading text-lg leading-tight mb-2">{course.title}</CardTitle>
-                  <CardDescription className="text-sm line-clamp-2">{course.description}</CardDescription>
+          <Link key={course.id} href={`/instructor/course/${course.id}`} className="contents">
+            <Card className="hover:shadow-xl transition-shadow cursor-pointer group border-primary/30 border-2 hover:border-primary">
+              <CardHeader className="pb-2">
+                <div className="flex items-center gap-3 mb-2">
+                  <Award className="w-7 h-7 text-primary" />
+                  <CardTitle className="font-heading text-xl leading-tight">{course.title}</CardTitle>
+                  {course.status === "active" ? (
+                    <Badge variant="default" className="ml-auto">Active</Badge>
+                  ) : (
+                    <Badge variant="secondary" className="ml-auto">{course.status}</Badge>
+                  )}
                 </div>
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-2">
-                    <Button onClick={() => { setEditingCourse(course); setIsEditModalOpen(true) }} size="sm" className="text-sm px-2">
-                      Edit
+                <CardDescription className="text-base text-foreground mb-2">{course.description}</CardDescription>
+                <div className="flex flex-wrap gap-3 mt-2">
+                  <div className="flex items-center gap-1 bg-muted px-2 py-1 rounded">
+                    <User className="w-4 h-4 text-primary" />
+                    <span className="font-medium">{course.director}</span>
+                  </div>
+                  <div className="flex items-center gap-1 bg-muted px-2 py-1 rounded">
+                    <Users className="w-4 h-4 text-primary" />
+                    <span>{course.studentsEnrolled?.length || 0} Students</span>
+                  </div>
+                  <div className="flex items-center gap-1 bg-muted px-2 py-1 rounded">
+                    <Award className="w-4 h-4 text-primary" />
+                    <span>{course.totalCredit} Credits</span>
+                  </div>
+                  {course.duration && (
+                    <div className="flex items-center gap-1 bg-muted px-2 py-1 rounded">
+                      <Clock className="w-4 h-4 text-primary" />
+                      <span>{course.duration}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-1 bg-muted px-2 py-1 rounded">
+                    <Info className="w-4 h-4 text-primary" />
+                    <span>ID: {course.id}</span>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-center justify-between mt-2">
+                  <div className="text-xs text-muted-foreground">
+                    Created {course.createdAt ? new Date(course.createdAt).toLocaleDateString() : ""}
+                  </div>
+                  <div className="flex gap-2 opacity-80 group-hover:opacity-100">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={e => {
+                        e.preventDefault()
+                        setEditingCourse(course)
+                        setIsEditModalOpen(true)
+                      }}
+                      title="Edit"
+                    >
+                      <Pencil className="w-4 h-4" />
                     </Button>
-                    <Button onClick={() => handleDelete(course.id)} size="sm" className="text-sm px-2">
-                      Delete
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={e => {
+                        e.preventDefault()
+                        handleDeleteCourse(course.id)
+                      }}
+                      title="Delete"
+                    >
+                      <Trash2 className="w-4 h-4 text-destructive" />
                     </Button>
                   </div>
                 </div>
-              </div>
-            </CardHeader>
-
-            <CardContent>
-              <div className="space-y-4">
-                {/* Course Details */}
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <Users className="w-4 h-4" />
-                    <span>{course.students} students</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <Clock className="w-4 h-4" />
-                    <span>{course.duration}</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-primary">{course.credits} credits</span>
-                  <span className="text-xs text-muted-foreground">
-                    Created {new Date(course.createdAt).toLocaleDateString()}
-                  </span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </Link>
         ))}
 
         {/* Create Course Card */}
@@ -208,15 +195,30 @@ export function MyCourses() {
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         onSubmit={handleCreateCourse}
+        director={
+          (user?.firstName && user?.lastName)
+            ? `${user.firstName} ${user.lastName}`
+            : user?.email || "Director"
+        }
       />
 
-      {/* Edit Course Modal (reuse CreateCourseModal) */}
-      <CreateCourseModal
-        isOpen={isEditModalOpen}
-        onClose={() => { setIsEditModalOpen(false); setEditingCourse(null) }}
-        onSubmit={handleEditSubmit}
-        initialData={editingCourse ? { title: editingCourse.title, description: editingCourse.description, credits: editingCourse.credits } : undefined}
-      />
+      {/* Edit Course Modal */}
+      {editingCourse && (
+        <CreateCourseModal
+          isOpen={isEditModalOpen}
+          onClose={() => {
+            setIsEditModalOpen(false)
+            setEditingCourse(null)
+          }}
+          onSubmit={handleEditCourse}
+          director={
+            (user?.firstName && user?.lastName)
+              ? `${user.firstName} ${user.lastName}`
+              : user?.email || "Director"
+          }
+          initialValues={editingCourse}
+        />
+      )}
     </div>
   )
 }

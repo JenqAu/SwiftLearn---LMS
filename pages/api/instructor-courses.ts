@@ -6,53 +6,60 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   await connectToDatabase()
 
   if (req.method === "GET") {
-    const raw = String(req.query.instructor || "")
-    const instructor = raw.trim().toLowerCase()
-    const query = instructor ? { instructor } : {}
+    try {
+      const { director } = req.query
+      let query: any = {}
+      if (director) query.director = director
+      const courses = await InstructorCourse.find(query).sort({ createdAt: -1 })
+      res.status(200).json(courses)
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch courses" })
+    }
+  } else if (req.method === "POST") {
+    try {
+      const {
+        id,
+        title,
+        director,
+        status,
+        studentsEnrolled,
+        classrooms,
+        lessons,
+        totalCredit,
+      } = req.body
 
-    const foundCount = await InstructorCourse.countDocuments(query)
-    const instructorCourses = await InstructorCourse.find(query).lean()
-    return res.status(200).json(instructorCourses)
+      const course = await InstructorCourse.create({
+        id,
+        title,
+        director,
+        status,
+        studentsEnrolled: studentsEnrolled || [],
+        classrooms: classrooms || [],
+        lessons: lessons || [],
+        totalCredit: totalCredit || 0,
+      })
+      res.status(201).json(course)
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create course" })
+    }
+  } else if (req.method === "PUT") {
+    try {
+      const { id, ...updates } = req.body
+      const updated = await InstructorCourse.findOneAndUpdate({ id }, updates, { new: true })
+      if (!updated) return res.status(404).json({ error: "Course not found" })
+      res.status(200).json(updated)
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update course" })
+    }
+  } else if (req.method === "DELETE") {
+    try {
+      const { id } = req.body
+      await InstructorCourse.findOneAndDelete({ id })
+      res.status(204).end()
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete course" })
+    }
+  } else {
+    res.status(405).end()
   }
-
-  if (req.method === "POST") {
-    const body = { ...(req.body || {}) }
-    if (body.instructor) body.instructor = String(body.instructor).trim().toLowerCase()
-
-    const created = await InstructorCourse.create(body)
-  }
-
-  if (req.method === "PUT") {
-    const id = String(req.query.id || "")
-    const raw = String(req.query.instructor || "")
-    const instructor = raw.trim().toLowerCase()
-    if (!id) return res.status(400).json({ error: "Missing course id" })
-
-    const body = { ...(req.body || {}) }
-    if (body.instructor) body.instructor = String(body.instructor).trim().toLowerCase()
-
-    const updated = await InstructorCourse.findOneAndUpdate(
-      { id, instructor },
-      { $set: body },
-      { new: true }
-    ).lean()
-
-    if (!updated) return res.status(404).json({ error: "Course not found or not owned by instructor" })
-    return res.status(200).json(updated)
-  }
-
-  if (req.method === "DELETE") {
-    const id = String(req.query.id || "")
-    const raw = String(req.query.instructor || "")
-    const instructor = raw.trim().toLowerCase()
-
-    if (!id) return res.status(400).json({ error: "Missing course id" })
-
-    // only delete when course id and instructor match (prevent deleting others' courses)
-    const deleted = await InstructorCourse.findOneAndDelete({ id, instructor }).lean()
-    if (!deleted) return res.status(404).json({ error: "Course not found or not owned by instructor" })
-    return res.status(200).json({ success: true, deleted })
-  }
-
-  res.status(405).end()
 }

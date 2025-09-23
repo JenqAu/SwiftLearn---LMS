@@ -1,31 +1,61 @@
 "use client"
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Progress } from "@/components/ui/progress"
 import { Badge } from "@/components/ui/badge"
-import { BookOpen, PlayCircle, Search } from "lucide-react"
+import { BookOpen, PlayCircle, Search, UserMinus } from "lucide-react"
 import { RouteGuard } from "@/components/auth/route-guard"
 import { StudentSidebar } from "@/components/student/student-sidebar"
 import { useEnrollment } from "@/lib/enrollment-context"
 import { useAuth } from "@/lib/auth-context"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { ThemeToggle } from "@/components/theme-toggle"
 
 function StudentDashboardContent() {
   const [activeTab, setActiveTab] = useState("my-courses")
-  const { enrolledCourses, unenrollFromCourse } = useEnrollment()
+  const { enrolledCourses, enrollInCourses } = useEnrollment()
   const { user } = useAuth()
+  const [courses, setCourses] = useState<any[]>([])
+  const [unenrolling, setUnenrolling] = useState<string | null>(null)
 
-  const handleUnenroll = async (courseId: string, courseTitle: string) => {
-    if (confirm(`Are you sure you want to unenroll from "${courseTitle}"?`)) {
-      try {
-        await unenrollFromCourse(courseId)
-      } catch (error) {
-        console.error("Failed to unenroll:", error)
-        alert("Unenrollment failed. Please try again.")
+  useEffect(() => {
+    if (user?.id) {
+      fetch(`/api/courses?studentId=${user.id}`)
+        .then((res) => res.json())
+        .then(setCourses)
+    }
+  }, [user?.id])
+
+  const handleUnenroll = async (courseId: string, e: React.MouseEvent) => {
+    e.preventDefault() // Prevent navigation
+    e.stopPropagation()
+    if (!user?.id) return
+    setUnenrolling(courseId)
+    try {
+      const res = await fetch('/api/enroll-course', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          courseId,
+          studentId: user.id,
+          action: 'unenroll',
+        }),
+      })
+      if (res.ok) {
+        // Refresh courses
+        fetch(`/api/courses?studentId=${user.id}`)
+          .then((res) => res.json())
+          .then(setCourses)
+        // Also refresh enrolledCourses in context
+        if (enrollInCourses) {
+          await enrollInCourses(enrolledCourses.map(c => c.id).filter(id => id !== courseId))
+        }
       }
+    } catch (error) {
+      console.error('Failed to unenroll', error)
+    } finally {
+      setUnenrolling(null)
     }
   }
 
@@ -66,10 +96,10 @@ function StudentDashboardContent() {
                 <BookOpen className="w-5 h-5 text-primary" />
                 My Enrolled Courses
               </CardTitle>
-              <CardDescription>Track your progress and continue learning</CardDescription>
+              {/* <CardDescription>Track your progress and continue learning</CardDescription> */}
             </CardHeader>
             <CardContent>
-              {enrolledCourses.length === 0 ? (
+              {courses.length === 0 ? (
                 <div className="text-center py-8">
                   <p className="text-muted-foreground mb-4">You haven't enrolled in any courses yet.</p>
                   <Link href="/student/enrollment">
@@ -78,50 +108,37 @@ function StudentDashboardContent() {
                 </div>
               ) : (
                 <div className="space-y-6">
-                  {enrolledCourses.map((course) => (
-                    <div
-                      key={course.id}
-                      className="border rounded-lg p-4 hover:bg-muted/50 transition-colors"
-                    >
-                      <div className="flex items-start justify-between mb-3">
-                        <div>
-                          <h3 className="font-heading font-semibold text-lg">{course.title}</h3>
-                          <p className="text-sm text-muted-foreground">{course.instructor}</p>
-                        </div>
-                        <Badge variant="secondary">{course.credits} credits</Badge>
-                      </div>
-
-                      <div className="space-y-3">
-                        <div>
-                          <div className="flex justify-between items-center mb-1">
-                            <span className="text-sm font-medium">Progress</span>
-                            <span className="text-sm text-muted-foreground">{course.progress}%</span>
+                  {courses.map((course) => (
+                    <div key={course.id} className="border rounded-lg p-4 hover:bg-muted/50 transition-colors">
+                      <Link href={`/student/course/${course.id}`} className="block">
+                        <div className="flex items-start justify-between mb-3">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-1">
+                              <h3 className="font-heading font-semibold text-lg">{course.title}</h3>
+                              <Badge variant="secondary">{course.status}</Badge>
+                            </div>
+                            <p className="text-sm text-muted-foreground">Director: {course.director}</p>
                           </div>
-                          <Progress value={course.progress} className="h-2" />
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={(e) => handleUnenroll(course.id, e)}
+                            disabled={unenrolling === course.id}
+                            className="flex items-center gap-1"
+                          >
+                            <UserMinus className="w-3 h-3" />
+                            {unenrolling === course.id ? 'Unenrolling...' : 'Unenroll'}
+                          </Button>
                         </div>
-
                         <div className="flex items-center justify-between text-sm">
-                          <div className="flex items-center gap-4">
-                            <span className="text-muted-foreground">
-                              {course.completedLessons}/{course.totalLessons} lessons
-                            </span>
-                            <span className="text-orange-600 font-medium">{course.nextDeadline}</span>
-                          </div>
-                          <div className="flex gap-2">
-                            <Button size="sm" variant="outline">
-                              <PlayCircle className="w-4 h-4 mr-2" />
-                              Continue
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              onClick={() => handleUnenroll(course.id, course.title)}
-                            >
-                              Unenroll
-                            </Button>
-                          </div>
+                          <span className="text-muted-foreground">
+                            Total Credit: {course.totalCredit}
+                          </span>
+                          <span className="text-muted-foreground">
+                            Enrolled: {course.studentsEnrolled?.length || 0} students
+                          </span>
                         </div>
-                      </div>
+                      </Link>
                     </div>
                   ))}
                 </div>
