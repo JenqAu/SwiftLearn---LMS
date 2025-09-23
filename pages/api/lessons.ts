@@ -10,7 +10,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const { courseId, designer, ids, status } = req.query
       console.log("Lessons API called with query:", { courseId, designer, ids, status })
       let query: any = {}
-      if (courseId) query.courseId = courseId
+      if (courseId === 'null') {
+        // Special case: fetch unassigned lessons (courseId is null or undefined)
+        query.courseId = { $in: [null, undefined] }
+      } else if (courseId) {
+        query.courseId = courseId
+      }
       if (designer) query.designer = designer
       if (status) query.status = status
       if (ids) {
@@ -21,9 +26,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
       console.log("Final MongoDB query:", query)
       const lessons = await Lesson.find(query).sort({ createdAt: -1 })
-      console.log(`Found ${lessons.length} lessons for designer "${designer}"`)
+      console.log(`Found ${lessons.length} lessons for query:`, query)
       if (lessons.length > 0) {
-        console.log("Sample lessons:", lessons.slice(0, 3).map(l => ({ id: l.id, title: l.title, designer: l.designer })))
+        console.log("Sample lessons:", lessons.slice(0, 3).map(l => ({ id: l.id, title: l.title, courseId: l.courseId, designer: l.designer })))
       }
       res.status(200).json(lessons)
     } catch (error) {

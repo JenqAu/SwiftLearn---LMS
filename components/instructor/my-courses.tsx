@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Plus, Pencil, Trash2 } from "lucide-react"
 import { CreateCourseModal } from "./create-course-modal"
 import { useAuth } from "@/lib/auth-context"
-import { Users, Clock, Award, Info, User } from "lucide-react"
+import { Users, Clock, Award, Info, User, BookOpen } from "lucide-react"
 
 export function MyCourses() {
   const { user } = useAuth()
@@ -29,28 +29,91 @@ export function MyCourses() {
     }
   }, [user?.firstName, user?.lastName, user?.email])
 
-  const handleCreateCourse = async (courseData: { id: string; title: string; status: string }) => {
+  const handleCreateCourse = async (courseData: { id: string; title: string; status: string; lessons?: any[] }) => {
     // Use full name if available, fallback to email
     const director =
       (user?.firstName && user?.lastName)
         ? `${user.firstName} ${user.lastName}`
         : user?.email || "Director"
-    const res = await fetch("/api/instructor-courses", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...courseData,
-        director, // <-- full name here
-        studentsEnrolled: [],
-        classrooms: [],
-        lessons: [],
-        totalCredit: 0,
-      }),
-    })
-    if (res.ok) {
+    
+    // Extract lesson IDs for the course document
+    const lessonIds = courseData.lessons?.map(lesson => lesson.id) || []
+    
+    try {
+      const res = await fetch("/api/instructor-courses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: courseData.id,
+          title: courseData.title,
+          director,
+          status: courseData.status,
+          studentsEnrolled: [],
+          classrooms: [],
+          lessons: lessonIds,
+          totalCredit: 0,
+        }),
+      })
+      
+      if (!res.ok) {
+        const errorData = await res.json()
+        console.error("Failed to create course:", errorData)
+        alert("Failed to create course. Please try again.")
+        setIsCreateModalOpen(false)
+        return
+      }
+      
       const newCourse = await res.json()
+      console.log("Course created successfully:", newCourse)
+      
+      // Update the lesson documents to set their courseId
+      if (courseData.lessons && courseData.lessons.length > 0) {
+        console.log("Updating lessons with courseId:", courseData.lessons.map(l => l.id))
+        
+        const updatePromises = courseData.lessons.map(async (lesson) => {
+          try {
+            const updateRes = await fetch(`/api/lessons?id=${lesson.id}`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                courseId: courseData.id,
+              }),
+            })
+            
+            if (!updateRes.ok) {
+              const errorData = await updateRes.json()
+              console.error(`Failed to update lesson ${lesson.id}:`, errorData)
+              return false
+            }
+            
+            const updatedLesson = await updateRes.json()
+            console.log(`Lesson ${lesson.id} updated successfully:`, updatedLesson)
+            return true
+          } catch (error) {
+            console.error(`Error updating lesson ${lesson.id}:`, error)
+            return false
+          }
+        })
+        
+        const results = await Promise.all(updatePromises)
+        const successCount = results.filter(Boolean).length
+        console.log(`Updated ${successCount}/${courseData.lessons.length} lessons`)
+        
+        if (successCount !== courseData.lessons.length) {
+          alert(`Course created but only ${successCount}/${courseData.lessons.length} lessons were assigned. Please check the lessons.`)
+        } else {
+          alert("Course created successfully with all selected lessons!")
+        }
+      } else {
+        alert("Course created successfully!")
+      }
+      
       setCourses((prev) => [...prev, newCourse])
+    } catch (error) {
+      console.error("Error creating course:", error)
+      alert("An error occurred while creating the course. Please try again.")
     }
+    
     setIsCreateModalOpen(false)
   }
 
@@ -128,6 +191,10 @@ export function MyCourses() {
                   <div className="flex items-center gap-1 bg-muted px-2 py-1 rounded">
                     <Award className="w-4 h-4 text-primary" />
                     <span>{course.totalCredit} Credits</span>
+                  </div>
+                  <div className="flex items-center gap-1 bg-muted px-2 py-1 rounded">
+                    <BookOpen className="w-4 h-4 text-primary" />
+                    <span>{course.lessons?.length || 0} Lessons</span>
                   </div>
                   {course.duration && (
                     <div className="flex items-center gap-1 bg-muted px-2 py-1 rounded">

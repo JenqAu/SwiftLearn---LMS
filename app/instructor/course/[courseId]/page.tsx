@@ -42,7 +42,14 @@ export default function InstructorCourseDetailPage() {
     fetch(`/api/lessons?courseId=${courseId}`)
       .then((res) => res.json())
       .then((data) => {
+        console.log(`Fetched ${data.length} lessons for course ${courseId}:`, data)
         setLessons(data)
+        lessonsFetched = true
+        if (classroomsFetched) setDataLoaded(true)
+      })
+      .catch((error) => {
+        console.error(`Error fetching lessons for course ${courseId}:`, error)
+        setLessons([])
         lessonsFetched = true
         if (classroomsFetched) setDataLoaded(true)
       })
@@ -58,13 +65,17 @@ export default function InstructorCourseDetailPage() {
   }, [courseId])
 
   const handleCreateLesson = async (lessonData: any) => {
+    const instructorFullName = (user?.firstName && user?.lastName)
+      ? `${user.firstName} ${user.lastName}`
+      : "Designer"
+
     const res = await fetch("/api/lessons", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...lessonData,
         courseId,
-        designer: user?.email || "Designer", // Always use email for consistency
+        designer: instructorFullName,
       }),
     })
     if (res.ok) {
@@ -326,7 +337,7 @@ export default function InstructorCourseDetailPage() {
         isOpen={isCreateLessonModalOpen}
         onClose={() => setIsCreateLessonModalOpen(false)}
         onSubmit={handleCreateLesson}
-        designer={user?.email || "Designer"} // Always use email for consistency
+        designer={(user?.firstName && user?.lastName) ? `${user.firstName} ${user.lastName}` : "Designer"}
         courseId={courseId}
       />
     </div>

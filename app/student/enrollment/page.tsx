@@ -29,7 +29,9 @@ function EnrollmentPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [activeTab, setActiveTab] = useState("my-courses")
 
-  // REMOVE maxCourses restriction
+  // Enrollment limits
+  const MAX_COURSES = 4
+  const MIN_COURSES = 1
   const creditsPerCourse = 30
   const totalCredits = selectedCourses.length * creditsPerCourse
 
@@ -50,6 +52,11 @@ function EnrollmentPage() {
       if (prev.includes(courseId)) {
         return prev.filter((id) => id !== courseId)
       } else {
+        // Prevent selecting more than MAX_COURSES
+        if (prev.length >= MAX_COURSES) {
+          alert(`You can only enroll in a maximum of ${MAX_COURSES} courses.`)
+          return prev
+        }
         return [...prev, courseId]
       }
     })
@@ -77,7 +84,7 @@ function EnrollmentPage() {
           <div className="text-center mb-8">
             <h1 className="font-heading text-4xl font-bold text-foreground mb-4">Manage Course Enrollment</h1>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              Select the courses you want to be enrolled in. Unselected courses will be unenrolled.
+              Select between {MIN_COURSES} and {MAX_COURSES} courses to enroll in. Unselected courses will be unenrolled.
             </p>
           </div>
 
@@ -93,11 +100,17 @@ function EnrollmentPage() {
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
                   <span className="text-sm font-medium">Courses Selected</span>
-                  <span className="text-sm text-muted-foreground">
-                    {selectedCourses.length}
+                  <span className={`text-sm font-semibold ${
+                    selectedCourses.length > MAX_COURSES ? 'text-red-600' :
+                    selectedCourses.length < MIN_COURSES ? 'text-orange-600' : 'text-green-600'
+                  }`}>
+                    {selectedCourses.length} / {MAX_COURSES} (Min: {MIN_COURSES})
                   </span>
                 </div>
-                <Progress value={selectedCourses.length > 0 ? 100 : 0} className="h-2" />
+                <Progress 
+                  value={Math.min((selectedCourses.length / MAX_COURSES) * 100, 100)} 
+                  className={`h-2 ${selectedCourses.length > MAX_COURSES ? 'bg-red-100' : ''}`} 
+                />
                 <div className="flex justify-between items-center">
                   <span className="text-sm font-medium">Total Credits</span>
                   <span className="text-sm text-muted-foreground">
@@ -105,11 +118,25 @@ function EnrollmentPage() {
                   </span>
                 </div>
               </div>
-              {selectedCourses.length > 0 && (
+              {selectedCourses.length > MAX_COURSES && (
+                <Alert className="mt-4 border-red-200 bg-red-50">
+                  <AlertDescription className="text-red-800">
+                    ⚠️ You have selected more than the maximum of {MAX_COURSES} courses. Please remove some courses.
+                  </AlertDescription>
+                </Alert>
+              )}
+              {selectedCourses.length < MIN_COURSES && selectedCourses.length > 0 && (
+                <Alert className="mt-4 border-orange-200 bg-orange-50">
+                  <AlertDescription className="text-orange-800">
+                    ⚠️ You must enroll in at least {MIN_COURSES} course.
+                  </AlertDescription>
+                </Alert>
+              )}
+              {selectedCourses.length >= MIN_COURSES && selectedCourses.length <= MAX_COURSES && (
                 <Alert className="mt-4 border-green-200 bg-green-50">
                   <CheckCircle className="h-4 w-4 text-green-600" />
                   <AlertDescription className="text-green-800">
-                    Ready! You will be enrolled in {selectedCourses.length} course{selectedCourses.length !== 1 ? 's' : ''}.
+                    ✅ Ready! You will be enrolled in {selectedCourses.length} course{selectedCourses.length !== 1 ? 's' : ''}.
                   </AlertDescription>
                 </Alert>
               )}
@@ -127,15 +154,18 @@ function EnrollmentPage() {
           <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-8">
             {allCourses.map((course) => {
               const isSelected = selectedCourses.includes(course.id)
+              const canSelect = !isSelected && selectedCourses.length >= MAX_COURSES
               return (
                 <Card
                   key={course.id}
                   className={`cursor-pointer transition-all duration-200 hover:shadow-lg ${
                     isSelected
                       ? "ring-2 ring-primary bg-primary/5"
+                      : canSelect
+                      ? "opacity-50 cursor-not-allowed"
                       : "hover:ring-1 hover:ring-border"
                   }`}
-                  onClick={() => handleCourseToggle(course.id)}
+                  onClick={() => !canSelect && handleCourseToggle(course.id)}
                 >
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between">
@@ -148,6 +178,8 @@ function EnrollmentPage() {
                       <div className="ml-2 flex-shrink-0">
                         {isSelected ? (
                           <CheckCircle className="w-6 h-6 text-primary" />
+                        ) : canSelect ? (
+                          <Circle className="w-6 h-6 text-muted-foreground opacity-50" />
                         ) : (
                           <Circle className="w-6 h-6 text-muted-foreground" />
                         )}
@@ -159,6 +191,11 @@ function EnrollmentPage() {
                       <div className="text-xs text-muted-foreground">
                         Enrolled: {course.studentsEnrolled?.length || 0} students
                       </div>
+                      {canSelect && (
+                        <div className="text-xs text-orange-600 font-medium">
+                          Max courses reached
+                        </div>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -170,7 +207,7 @@ function EnrollmentPage() {
           <div className="text-center">
             <Button
               onClick={handleConfirmEnrollment}
-              disabled={isLoading}
+              disabled={isLoading || selectedCourses.length < MIN_COURSES || selectedCourses.length > MAX_COURSES}
               size="lg"
               className="px-8"
             >
@@ -178,6 +215,12 @@ function EnrollmentPage() {
             </Button>
             {selectedCourses.length === 0 && (
               <p className="text-sm text-muted-foreground mt-2">You can save with no courses selected to unenroll from all</p>
+            )}
+            {selectedCourses.length > MAX_COURSES && (
+              <p className="text-sm text-red-600 mt-2">Please select no more than {MAX_COURSES} courses</p>
+            )}
+            {selectedCourses.length > 0 && selectedCourses.length < MIN_COURSES && (
+              <p className="text-sm text-orange-600 mt-2">Please select at least {MIN_COURSES} course</p>
             )}
           </div>
         </div>
