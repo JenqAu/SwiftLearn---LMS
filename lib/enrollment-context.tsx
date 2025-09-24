@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { createContext, useContext, useState, useEffect } from "react"
-import { useAuth } from "./auth-context" // adjust path as needed
+import { useAuth } from "./auth-context"
 
 interface Course {
   id: string
@@ -38,12 +38,14 @@ interface InstructorCourse {
 interface EnrollmentContextType {
   enrolledCourses: EnrolledCourse[]
   availableCourses: Course[]
-  enrollInCourses: (courseIds: string[]) => void
+  enrollInCourses: (courseIds: string[]) => Promise<void>
   isEnrolled: (courseId: string) => boolean
+  unenrollFromCourse: (courseId: string) => Promise<void>
   addNewCourse: (course: Course) => void
   instructorCourses: Record<string, InstructorCourse[]>
   addInstructorCourse: (instructorId: string, course: InstructorCourse) => void
   deleteInstructorCourse: (instructorId: string, courseId: string) => Promise<boolean>
+  updateInstructorCourse: (instructorId: string, courseId: string, updates: Partial<InstructorCourse>) => Promise<InstructorCourse>
 }
 
 const EnrollmentContext = createContext<EnrollmentContextType | undefined>(undefined)
@@ -56,6 +58,7 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
 
   const normalize = (s?: string) => s?.trim().toLowerCase() ?? ""
 
+  // Fetch instructor courses
   useEffect(() => {
     async function fetchInstructorCourses() {
       const key = normalize(user?.email)
@@ -70,17 +73,89 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
       }
     }
     fetchInstructorCourses()
-  }, [user?.email])
+  }, [user?.email, user?.role])
 
+  // Fetch available courses
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await fetch("/api/courses")
+        if (!res.ok) return
+        let data: Course[] = await res.json()
+        // Deduplicate by id (keep the first occurrence)
+        const seen = new Set<string>()
+        data = data.filter(course => {
+          if (seen.has(course.id)) return false
+          seen.add(course.id)
+          return true
+        })
+        if (!cancelled) setAvailableCourses(Array.isArray(data) ? data : [])
+      } catch (e) {
+        console.error("Failed to load courses", e)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // NEW: Fetch enrolled courses for the student
+  useEffect(() => {
+    if (!user || user.role !== "student") {
+      setEnrolledCourses([])
+      return
+    }
+    
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await fetch(`/api/enrolled-courses?studentId=${user.id}`)
+        if (res.ok) {
+          const data = await res.json()
+          if (!cancelled) setEnrolledCourses(Array.isArray(data) ? data : [])
+        }
+      } catch (e) {
+        console.error("Failed to load enrolled courses", e)
+        if (!cancelled) setEnrolledCourses([])
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [user])
+
+  // FIXED: Properly implement enrollInCourses
   const enrollInCourses = async (courseIds: string[]) => {
-    // Example: enroll in the first course in the array
-    const res = await fetch("/api/enrolled-courses", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ /* your enrolled course data */ }),
-    })
-    const newEnrollment = await res.json()
-    setEnrolledCourses((prev) => [...prev, newEnrollment])
+    if (!user) {
+      throw new Error("User must be logged in to enroll")
+    }
+
+    try {
+      const res = await fetch("/api/enrolled-courses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: user.id,
+          courseIds: courseIds,
+          action: "set"
+        }),
+      })
+      
+      if (!res.ok) {
+        throw new Error("Failed to enroll in courses")
+      }
+
+      // Refresh enrolled courses after enrollment
+      const refreshRes = await fetch(`/api/enrolled-courses?studentId=${user.id}`)
+      if (refreshRes.ok) {
+        const data = await refreshRes.json()
+        setEnrolledCourses(Array.isArray(data) ? data : [])
+      }
+    } catch (error) {
+      console.error("Enrollment failed:", error)
+      throw error
+    }
   }
 
   const isEnrolled = (courseId: string) => {
@@ -95,6 +170,32 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
     })
     const newCourse = await res.json()
     setAvailableCourses((prev) => [...prev, newCourse])
+  }
+
+  const unenrollFromCourse = async (courseId: string) => {
+    if (!user) {
+      throw new Error("User must be logged in to unenroll")
+    }
+
+    try {
+      const res = await fetch(`/api/enrolled-courses?studentId=${user.id}&courseId=${courseId}`, {
+        method: "DELETE",
+      })
+
+      if (!res.ok) {
+        throw new Error("Failed to unenroll from course")
+      }
+
+      // Refresh enrolled courses after unenrolling
+      const refreshRes = await fetch(`/api/enrolled-courses?studentId=${user.id}`)
+      if (refreshRes.ok) {
+        const data = await refreshRes.json()
+        setEnrolledCourses(Array.isArray(data) ? data : [])
+      }
+    }   catch (error) {
+      console.error("Unenrollment failed:", error)
+      throw error
+    }
   }
 
   const addInstructorCourse = async (instructorEmail: string, course: InstructorCourse) => {
@@ -129,17 +230,44 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
       throw new Error(err?.error || `Failed to delete course (${res.status})`)
     }
 
-    // update local cache (instructor courses)
+  
     setInstructorCourses((prev) => {
       const copy = { ...(prev || {}) }
       copy[key] = (copy[key] || []).filter((c: any) => c.id !== courseId)
       return copy
     })
 
-    // remove from available courses as well
+
     setAvailableCourses((prev) => (prev || []).filter((c) => c.id !== courseId))
 
     return true
+  }
+
+  const updateInstructorCourse = async (instructorId: string, courseId: string, updates: Partial<InstructorCourse>) => {
+    const key = normalize(instructorId)
+    if (!key || !courseId) throw new Error("Missing instructor or course id")
+
+    const res = await fetch(`/api/instructor-courses?id=${encodeURIComponent(courseId)}&instructor=${encodeURIComponent(key)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updates),
+    })
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err?.error || `Failed to update course (${res.status})`)
+    }
+
+    const saved: InstructorCourse = await res.json()
+
+    setInstructorCourses((prev) => {
+      const copy = { ...(prev || {}) }
+      copy[key] = (copy[key] || []).map((c: any) => (c.id === courseId ? saved : c))
+      return copy
+    })
+    setAvailableCourses((prev = []) => prev.map((c) => (c.id === courseId ? { ...c, ...saved } : c)))
+
+    return saved
   }
 
   return (
@@ -148,11 +276,13 @@ export function EnrollmentProvider({ children }: { children: React.ReactNode }) 
         enrolledCourses,
         availableCourses,
         enrollInCourses,
+        unenrollFromCourse,
         isEnrolled,
         addNewCourse,
         instructorCourses,
         addInstructorCourse,
         deleteInstructorCourse,
+        updateInstructorCourse,
       }}
     >
       {children}
@@ -166,17 +296,4 @@ export function useEnrollment() {
     throw new Error("useEnrollment must be used within an EnrollmentProvider")
   }
   return context
-}
-
-// Helper function to generate random deadlines
-function getRandomDeadline(): string {
-  const deadlines = [
-    "Assignment 1 - Due in 2 days",
-    "Quiz 1 - Due in 5 days",
-    "Project - Due in 1 week",
-    "Assignment 2 - Due in 3 days",
-    "Final Exam - Due in 2 weeks",
-    "Lab Report - Due in 4 days",
-  ]
-  return deadlines[Math.floor(Math.random() * deadlines.length)]
 }

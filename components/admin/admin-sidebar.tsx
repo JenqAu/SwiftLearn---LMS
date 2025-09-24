@@ -16,7 +16,7 @@ const sidebarItems = [
   { id: "users", label: "User Management", icon: Users },
   { id: "courses", label: "Course Management", icon: BookOpen },
   { id: "analytics", label: "Analytics", icon: BarChart3 },
-  { id: "settings", label: "System Settings", icon: Settings },
+  { id: "settings", label: "Settings", icon: Settings },
 ]
 
 export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {

@@ -6,11 +6,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { GraduationCap } from "lucide-react"
 import { useState } from "react"
+import { ThemeToggle } from "@/components/theme-toggle"
 
 export default function HomePage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-muted">
       <div className="container mx-auto px-4 py-16">
+        {/* Top bar: theme toggle on the right */}
+        <div className="flex justify-end mb-6">
+          <ThemeToggle />
+        </div>
         {/* Header */}
         <div className="text-center mb-16">
           <h1 className="font-heading text-5xl font-bold text-foreground mb-4">Welcome to SwiftLearn</h1>
@@ -64,7 +69,9 @@ function LoginForm() {
     }
   }
 
-  return (
+  
+
+    return (
     <>
       <div>
         <Select value={selectedRole} onValueChange={setSelectedRole}>

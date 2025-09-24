@@ -1,69 +1,75 @@
 "use client"
-import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { useEffect, useState } from "react"
+import { useAuth } from "@/lib/auth-context"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { useRouter } from "next/navigation"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Progress } from "@/components/ui/progress"
-import { CheckCircle, Circle, BookOpen, Clock, Users, Star } from "lucide-react"
+import { CheckCircle, Circle, BookOpen, Clock, Users } from "lucide-react"
 import { StudentSidebar } from "@/components/student/student-sidebar"
 import { useEnrollment } from "@/lib/enrollment-context"
 
-const difficultyColors = {
-  Beginner: "bg-green-100 text-green-800",
-  Intermediate: "bg-yellow-100 text-yellow-800",
-  Advanced: "bg-red-100 text-red-800",
+// Add Course type to match backend
+interface Course {
+  id: string;
+  title: string;
+  director: string;
+  status: string;
+  studentsEnrolled: string[];
+  // ...other fields as needed
 }
 
-export default function EnrollmentPage() {
+
+function EnrollmentPage() {
   const router = useRouter()
-  const { availableCourses, enrollInCourses, isEnrolled } = useEnrollment()
+  const { user } = useAuth()
+  const { availableCourses, enrolledCourses, enrollInCourses } = useEnrollment()
   const [selectedCourses, setSelectedCourses] = useState<string[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [activeTab, setActiveTab] = useState("my-courses")
 
-  const maxCourses = 4
+  // Enrollment limits
+  const MAX_COURSES = 4
+  const MIN_COURSES = 1
   const creditsPerCourse = 30
   const totalCredits = selectedCourses.length * creditsPerCourse
-  const maxCredits = maxCourses * creditsPerCourse
 
-  const availableForEnrollment = availableCourses.filter((course) => !isEnrolled(course.id))
+  // Only show active courses for enrollment
+  const allCourses = (availableCourses as unknown as Course[]).filter((course) => course.status === "active")
+
+  useEffect(() => {
+    // Pre-select courses the student is already enrolled in
+    const enrolledIds = enrolledCourses.map(course => course.id)
+    console.log("Enrolled courses:", enrolledCourses)
+    console.log("Available courses:", availableCourses)
+    console.log("Pre-selecting course IDs:", enrolledIds)
+    setSelectedCourses(enrolledIds)
+  }, [enrolledCourses, availableCourses])
 
   const handleCourseToggle = (courseId: string) => {
     setSelectedCourses((prev) => {
       if (prev.includes(courseId)) {
-        // Remove course
         return prev.filter((id) => id !== courseId)
-      } else if (prev.length < maxCourses) {
-        // Add course if under limit
+      } else {
+        // Prevent selecting more than MAX_COURSES
+        if (prev.length >= MAX_COURSES) {
+          alert(`You can only enroll in a maximum of ${MAX_COURSES} courses.`)
+          return prev
+        }
         return [...prev, courseId]
       }
-      // Do nothing if at max courses
-      return prev
     })
   }
 
   const handleConfirmEnrollment = async () => {
-    if (selectedCourses.length !== maxCourses) {
-      return
-    }
 
     setIsLoading(true)
-
     try {
-      console.log("Enrolling in courses:", selectedCourses)
-
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 1500))
-
-      // Actually enroll in courses
-      enrollInCourses(selectedCourses)
-
-      // Redirect to student dashboard
+      await enrollInCourses(selectedCourses)
       router.push("/student/dashboard")
     } catch (error) {
-      console.error("Enrollment failed:", error)
+      console.error("Enrollment update failed:", error)
     } finally {
       setIsLoading(false)
     }
@@ -77,9 +83,9 @@ export default function EnrollmentPage() {
         <div className="container mx-auto px-4 py-8">
           {/* Header */}
           <div className="text-center mb-8">
-            <h1 className="font-heading text-4xl font-bold text-foreground mb-4">Course Enrollment</h1>
+            <h1 className="font-heading text-4xl font-bold text-foreground mb-4">Manage Course Enrollment</h1>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              Select exactly 4 courses to complete your enrollment. Each course is worth 30 credits.
+              Select between {MIN_COURSES} and {MAX_COURSES} courses to enroll in. Unselected courses will be unenrolled.
             </p>
           </div>
 
@@ -88,40 +94,57 @@ export default function EnrollmentPage() {
             <CardHeader>
               <CardTitle className="font-heading flex items-center gap-2">
                 <BookOpen className="w-5 h-5 text-primary" />
-                Enrollment Progress
+                Enrollment Summary
               </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
                   <span className="text-sm font-medium">Courses Selected</span>
-                  <span className="text-sm text-muted-foreground">
-                    {selectedCourses.length} / {maxCourses}
+                  <span className={`text-sm font-semibold ${
+                    selectedCourses.length > MAX_COURSES ? 'text-red-600' :
+                    selectedCourses.length < MIN_COURSES ? 'text-orange-600' : 'text-green-600'
+                  }`}>
+                    {selectedCourses.length} / {MAX_COURSES} (Min: {MIN_COURSES})
                   </span>
                 </div>
-                <Progress value={(selectedCourses.length / maxCourses) * 100} className="h-2" />
+                <Progress 
+                  value={Math.min((selectedCourses.length / MAX_COURSES) * 100, 100)} 
+                  className={`h-2 ${selectedCourses.length > MAX_COURSES ? 'bg-red-100' : ''}`} 
+                />
                 <div className="flex justify-between items-center">
                   <span className="text-sm font-medium">Total Credits</span>
                   <span className="text-sm text-muted-foreground">
-                    {totalCredits} / {maxCredits}
+                    {totalCredits}
                   </span>
                 </div>
               </div>
-
-              {selectedCourses.length === maxCourses && (
-                <Alert className="mt-4 border-green-200 bg-green-50">
-                  <CheckCircle className="h-4 w-4 text-green-600" />
-                  <AlertDescription className="text-green-800">
-                    Perfect! You've selected all 4 required courses. Ready to confirm enrollment.
+              {selectedCourses.length > MAX_COURSES && (
+                <Alert className="mt-4 border-red-200 bg-red-50">
+                  <AlertDescription className="text-red-800">
+                    ⚠️ You have selected more than the maximum of {MAX_COURSES} courses. Please remove some courses.
                   </AlertDescription>
                 </Alert>
               )}
-
-              {selectedCourses.length > 0 && selectedCourses.length < maxCourses && (
+              {selectedCourses.length < MIN_COURSES && selectedCourses.length > 0 && (
+                <Alert className="mt-4 border-orange-200 bg-orange-50">
+                  <AlertDescription className="text-orange-800">
+                    ⚠️ You must enroll in at least {MIN_COURSES} course.
+                  </AlertDescription>
+                </Alert>
+              )}
+              {selectedCourses.length >= MIN_COURSES && selectedCourses.length <= MAX_COURSES && (
+                <Alert className="mt-4 border-green-200 bg-green-50">
+                  <CheckCircle className="h-4 w-4 text-green-600" />
+                  <AlertDescription className="text-green-800">
+                    ✅ Ready! You will be enrolled in {selectedCourses.length} course{selectedCourses.length !== 1 ? 's' : ''}.
+                  </AlertDescription>
+                </Alert>
+              )}
+              {selectedCourses.length === 0 && (
                 <Alert className="mt-4">
                   <AlertDescription>
-                    Please select {maxCourses - selectedCourses.length} more course
-                    {maxCourses - selectedCourses.length !== 1 ? "s" : ""} to complete your enrollment.
+                    You will be unenrolled from all courses. Select courses to enroll.
                   </AlertDescription>
                 </Alert>
               )}
@@ -130,10 +153,9 @@ export default function EnrollmentPage() {
 
           {/* Course Grid */}
           <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-8">
-            {availableForEnrollment.map((course) => {
+            {allCourses.map((course) => {
               const isSelected = selectedCourses.includes(course.id)
-              const canSelect = selectedCourses.length < maxCourses || isSelected
-
+              const canSelect = !isSelected && selectedCourses.length >= MAX_COURSES
               return (
                 <Card
                   key={course.id}
@@ -141,56 +163,40 @@ export default function EnrollmentPage() {
                     isSelected
                       ? "ring-2 ring-primary bg-primary/5"
                       : canSelect
-                        ? "hover:ring-1 hover:ring-border"
-                        : "opacity-60 cursor-not-allowed"
+                      ? "opacity-50 cursor-not-allowed"
+                      : "hover:ring-1 hover:ring-border"
                   }`}
-                  onClick={() => canSelect && handleCourseToggle(course.id)}
+                  onClick={() => !canSelect && handleCourseToggle(course.id)}
                 >
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
                         <CardTitle className="font-heading text-lg leading-tight mb-2">{course.title}</CardTitle>
-                        <CardDescription className="text-sm line-clamp-2">{course.description}</CardDescription>
+                        <div className="text-xs text-muted-foreground">
+                          Director: {course.director}
+                        </div>
                       </div>
                       <div className="ml-2 flex-shrink-0">
                         {isSelected ? (
                           <CheckCircle className="w-6 h-6 text-primary" />
+                        ) : canSelect ? (
+                          <Circle className="w-6 h-6 text-muted-foreground opacity-50" />
                         ) : (
                           <Circle className="w-6 h-6 text-muted-foreground" />
                         )}
                       </div>
                     </div>
                   </CardHeader>
-
                   <CardContent className="pt-0">
                     <div className="space-y-3">
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Users className="w-4 h-4" />
-                        <span>{course.instructor}</span>
+                      <div className="text-xs text-muted-foreground">
+                        Enrolled: {course.studentsEnrolled?.length || 0} students
                       </div>
-
-                      <div className="flex items-center justify-between">
-                        <Badge
-                          variant="secondary"
-                          className={difficultyColors[course.difficulty as keyof typeof difficultyColors]}
-                        >
-                          {course.difficulty}
-                        </Badge>
-                        <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                          <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-                          <span>{course.rating}</span>
+                      {canSelect && (
+                        <div className="text-xs text-orange-600 font-medium">
+                          Max courses reached
                         </div>
-                      </div>
-
-                      <div className="flex items-center justify-between text-sm text-muted-foreground">
-                        <div className="flex items-center gap-1">
-                          <Clock className="w-4 h-4" />
-                          <span>{course.duration}</span>
-                        </div>
-                        <span className="font-medium text-primary">{course.credits} credits</span>
-                      </div>
-
-                      <div className="text-xs text-muted-foreground">{course.students} students enrolled</div>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -202,15 +208,20 @@ export default function EnrollmentPage() {
           <div className="text-center">
             <Button
               onClick={handleConfirmEnrollment}
-              disabled={selectedCourses.length !== maxCourses || isLoading}
+              disabled={isLoading || selectedCourses.length < MIN_COURSES || selectedCourses.length > MAX_COURSES}
               size="lg"
               className="px-8"
             >
-              {isLoading ? "Confirming Enrollment..." : "Confirm Enrollment"}
+              {isLoading ? "Saving Changes..." : "Save Enrollment Changes"}
             </Button>
-
-            {selectedCourses.length !== maxCourses && (
-              <p className="text-sm text-muted-foreground mt-2">Select exactly {maxCourses} courses to proceed</p>
+            {selectedCourses.length === 0 && (
+              <p className="text-sm text-muted-foreground mt-2">You can save with no courses selected to unenroll from all</p>
+            )}
+            {selectedCourses.length > MAX_COURSES && (
+              <p className="text-sm text-red-600 mt-2">Please select no more than {MAX_COURSES} courses</p>
+            )}
+            {selectedCourses.length > 0 && selectedCourses.length < MIN_COURSES && (
+              <p className="text-sm text-orange-600 mt-2">Please select at least {MIN_COURSES} course</p>
             )}
           </div>
         </div>
@@ -218,3 +229,5 @@ export default function EnrollmentPage() {
     </div>
   )
 }
+
+export default EnrollmentPage
