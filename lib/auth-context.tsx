@@ -44,9 +44,69 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     async function fetchInstructors() {
-      const res = await fetch("/api/users?role=instructor")
-      const data = await res.json()
-      setInstructors(data)
+      try {
+        const res = await fetch("/api/users?role=instructor")
+        if (res.ok) {
+          const data = await res.json()
+          setInstructors(data)
+        } else {
+          // Fallback mock instructors for demo
+          setInstructors([
+            {
+              id: "instructor-1",
+              email: "sarah.johnson@swiftlearn.edu",
+              firstName: "Sarah",
+              lastName: "Johnson",
+              title: "Dr",
+              role: "instructor"
+            },
+            {
+              id: "instructor-2",
+              email: "michael.chen@swiftlearn.edu",
+              firstName: "Michael",
+              lastName: "Chen",
+              title: "Prof",
+              role: "instructor"
+            },
+            {
+              id: "instructor-3",
+              email: "emma.davis@swiftlearn.edu",
+              firstName: "Emma",
+              lastName: "Davis",
+              title: "Dr",
+              role: "instructor"
+            }
+          ])
+        }
+      } catch (error) {
+        // Fallback mock instructors for demo
+        setInstructors([
+          {
+            id: "instructor-1",
+            email: "sarah.johnson@swiftlearn.edu",
+            firstName: "Sarah",
+            lastName: "Johnson",
+            title: "Dr",
+            role: "instructor"
+          },
+          {
+            id: "instructor-2",
+            email: "michael.chen@swiftlearn.edu",
+            firstName: "Michael",
+            lastName: "Chen",
+            title: "Prof",
+            role: "instructor"
+          },
+          {
+            id: "instructor-3",
+            email: "emma.davis@swiftlearn.edu",
+            firstName: "Emma",
+              lastName: "Davis",
+            title: "Dr",
+            role: "instructor"
+          }
+        ])
+      }
     }
     fetchInstructors()
   }, [])

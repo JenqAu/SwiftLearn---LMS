@@ -6,12 +6,13 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Badge } from "@/components/ui/badge"
+import { useAuth } from "@/lib/auth-context"
 
 interface CreateCourseModalProps {
   isOpen: boolean
   onClose: () => void
   onSubmit: (course: any) => void
-  director: string
+  director?: string
   initialValues?: any
 }
 
@@ -22,8 +23,10 @@ export function CreateCourseModal({
   director,
   initialValues,
 }: CreateCourseModalProps) {
+  const { instructors } = useAuth()
   const [id, setId] = useState(initialValues?.id || "")
   const [title, setTitle] = useState(initialValues?.title || "")
+  const [selectedDirector, setSelectedDirector] = useState(initialValues?.director || director || "")
   const [status, setStatus] = useState<"active" | "inactive">(initialValues?.status || "inactive")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [availableLessons, setAvailableLessons] = useState<any[]>([])
@@ -32,9 +35,10 @@ export function CreateCourseModal({
   useEffect(() => {
     setId(initialValues?.id || "")
     setTitle(initialValues?.title || "")
+    setSelectedDirector(initialValues?.director || director || "")
     setStatus(initialValues?.status || "inactive")
     setSelectedLessonIds(initialValues?.lessons?.map((l: any) => l.id) || [])
-  }, [initialValues])
+  }, [initialValues, director])
 
   useEffect(() => {
     if (isOpen && !initialValues) {
@@ -62,7 +66,7 @@ export function CreateCourseModal({
     await onSubmit({
       id,
       title,
-      director,
+      director: selectedDirector,
       status,
       studentsEnrolled: initialValues?.studentsEnrolled || [],
       classrooms: initialValues?.classrooms || [],
@@ -72,6 +76,7 @@ export function CreateCourseModal({
     setIsSubmitting(false)
     setId("")
     setTitle("")
+    setSelectedDirector("")
     setStatus("inactive")
     setSelectedLessonIds([])
     onClose()
@@ -99,12 +104,26 @@ export function CreateCourseModal({
             onChange={(e) => setTitle(e.target.value)}
             required
           />
-          <Input
-            value={director}
-            readOnly
-            className="bg-muted"
-            placeholder="Course Director"
-          />
+          <label htmlFor="course-director" className="block text-sm font-medium mb-1">Course Director</label>
+          <select
+            id="course-director"
+            value={selectedDirector || ""}
+            onChange={(e) => {
+              setSelectedDirector(e.target.value)
+            }}
+            className="w-full px-3 py-2 border border-input bg-background rounded-md text-sm"
+          >
+            <option value="">Select a course director</option>
+            {instructors.length === 0 ? (
+              <option disabled>Loading instructors...</option>
+            ) : (
+              instructors.map((instructor) => (
+                <option key={instructor.id} value={instructor.id}>
+                  {instructor.firstName} {instructor.lastName}
+                </option>
+              ))
+            )}
+          </select>
           <div className="flex gap-4 items-center">
             <label>Status:</label>
             <label className="flex items-center gap-1">

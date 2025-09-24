@@ -11,11 +11,17 @@ import { useAuth } from "@/lib/auth-context"
 import { Users, Clock, Award, Info, User, BookOpen } from "lucide-react"
 
 export function MyCourses() {
-  const { user } = useAuth()
+  const { user, instructors } = useAuth()
   const [courses, setCourses] = useState<any[]>([])
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [editingCourse, setEditingCourse] = useState<any | null>(null)
+
+  // Helper function to get instructor name from ID
+  const getInstructorName = (instructorId: string) => {
+    const instructor = instructors.find(inst => inst.id === instructorId)
+    return instructor ? `${instructor.firstName} ${instructor.lastName}` : instructorId
+  }
 
   useEffect(() => {
     const director =
@@ -29,12 +35,12 @@ export function MyCourses() {
     }
   }, [user?.firstName, user?.lastName, user?.email])
 
-  const handleCreateCourse = async (courseData: { id: string; title: string; status: string; lessons?: any[] }) => {
-    // Use full name if available, fallback to email
-    const director =
-      (user?.firstName && user?.lastName)
+  const handleCreateCourse = async (courseData: { id: string; title: string; status: string; lessons?: any[]; director?: string }) => {
+    // Convert selected director ID to name, fallback to current user
+    const director = courseData.director ? getInstructorName(courseData.director) : 
+      ((user?.firstName && user?.lastName)
         ? `${user.firstName} ${user.lastName}`
-        : user?.email || "Director"
+        : user?.email || "Director")
     
     // Extract lesson IDs for the course document
     const lessonIds = courseData.lessons?.map(lesson => lesson.id) || []
@@ -108,34 +114,74 @@ export function MyCourses() {
         alert("Course created successfully!")
       }
       
-      setCourses((prev) => [...prev, newCourse])
+      // Refresh courses list - only courses for current user will be shown
+      const directorParam = (user?.firstName && user?.lastName)
+        ? `${user.firstName} ${user.lastName}`
+        : user?.email || ""
+      if (directorParam) {
+        const updatedCourses = await fetch(`/api/instructor-courses?director=${encodeURIComponent(directorParam)}`).then(res => res.json())
+        setCourses(updatedCourses)
+      }
+      
+      setIsCreateModalOpen(false)
     } catch (error) {
       console.error("Error creating course:", error)
       alert("An error occurred while creating the course. Please try again.")
+      setIsCreateModalOpen(false)
     }
-    
-    setIsCreateModalOpen(false)
   }
 
-  const handleEditCourse = async (courseData: any) => {
-    const director =
-      (user?.firstName && user?.lastName)
+  const handleEditCourse = async (courseData: { id: string; title: string; status: string; lessons?: any[]; director?: string }) => {
+    // Convert selected director ID to name, fallback to current course director
+    const director = courseData.director ? getInstructorName(courseData.director) : 
+      (editingCourse?.director || 
+        ((user?.firstName && user?.lastName)
+          ? `${user.firstName} ${user.lastName}`
+          : user?.email || "Director"))
+    
+    // Extract lesson IDs for the course document
+    const lessonIds = courseData.lessons?.map(lesson => lesson.id) || []
+    
+    try {
+      const res = await fetch(`/api/instructor-courses?id=${courseData.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: courseData.id,
+          title: courseData.title,
+          director,
+          status: courseData.status,
+          lessons: lessonIds,
+        }),
+      })
+      
+      if (!res.ok) {
+        const errorData = await res.json()
+        console.error("Failed to update course:", errorData)
+        alert("Failed to update course. Please try again.")
+        return
+      }
+      
+      const updatedCourse = await res.json()
+      console.log("Course updated successfully:", updatedCourse)
+      
+      // Refresh courses list
+      const directorParam = (user?.firstName && user?.lastName)
         ? `${user.firstName} ${user.lastName}`
-        : user?.email || "Director"
-    const res = await fetch("/api/instructor-courses", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...courseData,
-        director,
-      }),
-    })
-    if (res.ok) {
-      const updated = await res.json()
-      setCourses((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
+        : user?.email || ""
+      if (directorParam) {
+        const updatedCourses = await fetch(`/api/instructor-courses?director=${encodeURIComponent(directorParam)}`).then(res => res.json())
+        setCourses(updatedCourses)
+      }
+      
+      setIsEditModalOpen(false)
+      setEditingCourse(null)
+    } catch (error) {
+      console.error("Error updating course:", error)
+      alert("An error occurred while updating the course.")
+      setIsEditModalOpen(false)
+      setEditingCourse(null)
     }
-    setIsEditModalOpen(false)
-    setEditingCourse(null)
   }
 
   const handleDeleteCourse = async (courseId: string) => {
@@ -182,7 +228,7 @@ export function MyCourses() {
                 <div className="flex flex-wrap gap-3 mt-2">
                   <div className="flex items-center gap-1 bg-muted px-2 py-1 rounded">
                     <User className="w-4 h-4 text-primary" />
-                    <span className="font-medium">{course.director}</span>
+                    <span className="font-medium">{getInstructorName(course.director)}</span>
                   </div>
                   <div className="flex items-center gap-1 bg-muted px-2 py-1 rounded">
                     <Users className="w-4 h-4 text-primary" />
@@ -262,11 +308,6 @@ export function MyCourses() {
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         onSubmit={handleCreateCourse}
-        director={
-          (user?.firstName && user?.lastName)
-            ? `${user.firstName} ${user.lastName}`
-            : user?.email || "Director"
-        }
       />
 
       {/* Edit Course Modal */}
@@ -278,11 +319,6 @@ export function MyCourses() {
             setEditingCourse(null)
           }}
           onSubmit={handleEditCourse}
-          director={
-            (user?.firstName && user?.lastName)
-              ? `${user.firstName} ${user.lastName}`
-              : user?.email || "Director"
-          }
           initialValues={editingCourse}
         />
       )}
