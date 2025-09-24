@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next"
 import { connectToDatabase } from "@/lib/mongodb"
 import Lesson from "@/models/Lesson"
+import Classroom from "@/models/Classroom"
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   await connectToDatabase()
@@ -79,6 +80,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(400).json({ error: "Lesson ID is required" })
       }
 
+      // First, remove this lesson from all classrooms that have it allocated
+      await Classroom.updateMany(
+        { allocatedLessons: id },
+        { $pull: { allocatedLessons: id } }
+      )
+
+      // Then delete the lesson
       const lesson = await Lesson.findOneAndDelete({ id })
       if (!lesson) {
         return res.status(404).json({ error: "Lesson not found" })
@@ -86,6 +94,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
       res.status(200).json({ message: "Lesson deleted successfully" })
     } catch (error) {
+      console.error("Error deleting lesson:", error)
       res.status(500).json({ error: "Failed to delete lesson" })
     }
   }
