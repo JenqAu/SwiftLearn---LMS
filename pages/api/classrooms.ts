@@ -1,6 +1,7 @@
 import { NextApiRequest, NextApiResponse } from "next"
 import { connectToDatabase } from "@/lib/mongodb"
 import Classroom from "@/models/Classroom"
+import Lesson from "@/models/Lesson"
 import { randomUUID } from "crypto"
 
 // Function to calculate classroom status based on dates
@@ -32,6 +33,27 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         // Since we removed courseId from classrooms, just return all classrooms
         // In production, you'd want to add instructor filtering here
         const classrooms = await Classroom.find({}).sort({ createdAt: -1 })
+        
+        // Get all existing lesson IDs for cleanup
+        const existingLessons = await Lesson.find({}, { id: 1 })
+        const existingLessonIds = new Set(existingLessons.map(lesson => lesson.id))
+        
+        // Clean up orphaned lesson references in classrooms
+        for (const classroom of classrooms) {
+          const originalAllocatedLessons = classroom.allocatedLessons || []
+          const cleanedAllocatedLessons = originalAllocatedLessons.filter((lessonId: string) => 
+            existingLessonIds.has(lessonId)
+          )
+          
+          // If there were orphaned lessons, update the classroom
+          if (cleanedAllocatedLessons.length !== originalAllocatedLessons.length) {
+            await Classroom.findOneAndUpdate(
+              { id: classroom.id },
+              { allocatedLessons: cleanedAllocatedLessons }
+            )
+            classroom.allocatedLessons = cleanedAllocatedLessons
+          }
+        }
         
         // Update status for each classroom based on current date
         const classroomsWithUpdatedStatus = classrooms.map(classroom => {

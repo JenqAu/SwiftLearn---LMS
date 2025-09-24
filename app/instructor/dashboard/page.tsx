@@ -14,10 +14,10 @@ function InstructorDashboardContent() {
   const [activeTab, setActiveTab] = useState("my-courses")
 
   return (
-    <div className="min-h-screen bg-background flex">
+    <div className="min-h-screen bg-background">
       <InstructorSidebar activeTab={activeTab} onTabChange={setActiveTab} />
 
-      <div className="flex-1">
+      <div className="ml-64">
         <div className="container mx-auto px-4 py-8">
           {/* Header with theme toggle */}
           <div className="mb-8 flex items-start justify-between">

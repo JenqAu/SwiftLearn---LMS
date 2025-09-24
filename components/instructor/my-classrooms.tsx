@@ -227,55 +227,86 @@ export function MyClassrooms() {
     if (!assigningClassroom) return;
 
     try {
-      // Use the allocate-lessons API to properly update both classroom and lessons
-      const res = await fetch('/api/allocate-lessons', {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          lessonIds, 
-          classroomId: assigningClassroom.id, 
-          action: "allocate" 
-        }),
-      });
+      const currentLessonIds = assigningClassroom.allocatedLessons;
+      
+      // Determine which lessons to allocate and deallocate
+      const lessonsToAllocate = lessonIds.filter(id => !currentLessonIds.includes(id));
+      const lessonsToDeallocate = currentLessonIds.filter(id => !lessonIds.includes(id));
 
-      if (res.ok) {
-        // Refetch all classrooms from backend to ensure state is up to date
-        const refreshed = await fetch('/api/classrooms');
-        if (refreshed.ok) {
-          const classrooms = await refreshed.json();
-          setClassrooms(classrooms);
+      console.log('Current lessons:', currentLessonIds);
+      console.log('Selected lessons:', lessonIds);
+      console.log('Lessons to allocate:', lessonsToAllocate);
+      console.log('Lessons to deallocate:', lessonsToDeallocate);
+
+      // Allocate new lessons
+      if (lessonsToAllocate.length > 0) {
+        const allocateRes = await fetch('/api/allocate-lessons', {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ 
+            lessonIds: lessonsToAllocate, 
+            classroomId: assigningClassroom.id, 
+            action: "allocate" 
+          }),
+        });
+
+        if (!allocateRes.ok) {
+          throw new Error('Failed to allocate lessons');
         }
-
-        // Only fetch lesson details for the newly assigned lessons that we don't already have
-        const newLessonIds = lessonIds.filter(id => !lessonDetails[id]);
-
-        if (newLessonIds.length > 0 && courses.length > 0) {
-          Promise.all(
-            courses.map(course =>
-              fetch(`/api/lessons?courseId=${course.id}`)
-                .then(res => res.json())
-            )
-          )
-            .then(lessonResults => {
-              const allLessons = lessonResults.flat();
-              const newLessonMap: Record<string, any> = {};
-              allLessons.forEach(lesson => {
-                if (newLessonIds.includes(lesson.id)) {
-                  newLessonMap[lesson.id] = lesson;
-                }
-              });
-              setLessonDetails(prev => ({ ...prev, ...newLessonMap }));
-            })
-            .catch(console.error);
-        }
-
-        setIsAssignLessonModalOpen(false);
-        setAssigningClassroom(null);
-      } else {
-        console.error("Failed to assign lessons");
       }
+
+      // Deallocate removed lessons
+      if (lessonsToDeallocate.length > 0) {
+        const deallocateRes = await fetch('/api/allocate-lessons', {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ 
+            lessonIds: lessonsToDeallocate, 
+            classroomId: assigningClassroom.id, 
+            action: "deallocate" 
+          }),
+        });
+
+        if (!deallocateRes.ok) {
+          throw new Error('Failed to deallocate lessons');
+        }
+      }
+
+      // Refetch all classrooms from backend to ensure state is up to date
+      const refreshed = await fetch('/api/classrooms');
+      if (refreshed.ok) {
+        const classrooms = await refreshed.json();
+        setClassrooms(classrooms);
+      }
+
+      // Update lesson details if needed
+      const newLessonIds = lessonsToAllocate.filter(id => !lessonDetails[id]);
+
+      if (newLessonIds.length > 0 && courses.length > 0) {
+        Promise.all(
+          courses.map(course =>
+            fetch(`/api/lessons?courseId=${course.id}`)
+              .then(res => res.json())
+          )
+        )
+          .then(lessonResults => {
+            const allLessons = lessonResults.flat();
+            const newLessonMap: Record<string, any> = {};
+            allLessons.forEach(lesson => {
+              if (newLessonIds.includes(lesson.id)) {
+                newLessonMap[lesson.id] = lesson;
+              }
+            });
+            setLessonDetails(prev => ({ ...prev, ...newLessonMap }));
+          })
+          .catch(console.error);
+      }
+
+      setIsAssignLessonModalOpen(false);
+      setAssigningClassroom(null);
     } catch (error) {
-      console.error("Error assigning lessons:", error);
+      console.error("Error updating lesson assignments:", error);
+      alert("Failed to update lesson assignments. Please try again.");
     }
   }
 
@@ -325,13 +356,16 @@ export function MyClassrooms() {
   }
 
   const getClassroomCoursesDisplay = (classroom: Classroom) => {
-    if (!classroom.allocatedLessons || classroom.allocatedLessons.length === 0) {
+    // Filter out lessons that don't exist in lessonDetails
+    const validLessonIds = classroom.allocatedLessons?.filter(lessonId => lessonDetails[lessonId]) || []
+    
+    if (!validLessonIds || validLessonIds.length === 0) {
       return "No lessons assigned"
     }
 
     // Get all courses that have lessons in this classroom
     const coursesWithLessons = new Set<string>()
-    classroom.allocatedLessons.forEach(lessonId => {
+    validLessonIds.forEach(lessonId => {
       const lesson = Object.values(lessonDetails).find(l => l.id === lessonId)
       if (lesson && lesson.courseId) {
         const course = courses.find(c => c.id === lesson.courseId)
@@ -343,7 +377,7 @@ export function MyClassrooms() {
 
     const courseNames = Array.from(coursesWithLessons)
     if (courseNames.length === 0) {
-      return `${classroom.allocatedLessons.length} lessons`
+      return `${validLessonIds.length} lessons`
     } else if (courseNames.length === 1) {
       return courseNames[0]
     } else if (courseNames.length === 2) {
@@ -483,7 +517,7 @@ export function MyClassrooms() {
                     </div>
                     <div className="flex items-center gap-2">
                       <div className="w-4 h-4 text-muted-foreground">📚</div>
-                      <span>{classroom.allocatedLessons.length} lessons allocated</span>
+                      <span>{classroom.allocatedLessons.filter(lessonId => lessonDetails[lessonId]).length} lessons allocated</span>
                     </div>
                   </div>
                   
@@ -512,21 +546,24 @@ export function MyClassrooms() {
                 )}
                 
                 {/* Show allocated lesson details */}
-                {classroom.allocatedLessons.length > 0 && (
+                {classroom.allocatedLessons.filter(lessonId => lessonDetails[lessonId]).length > 0 && (
                   <div className="border-t pt-3 mt-3">
                     <p className="text-xs font-medium text-muted-foreground mb-2">ALLOCATED LESSONS:</p>
                     <div className="flex flex-wrap gap-1">
-                      {classroom.allocatedLessons.slice(0, 3).map((lessonId) => {
-                        const lesson = lessonDetails[lessonId]
-                        return (
-                          <Badge key={lessonId} variant="secondary" className="text-xs">
-                            {lesson ? lesson.title : `Lesson ${lessonId.slice(-4)}`}
-                          </Badge>
-                        )
-                      })}
-                      {classroom.allocatedLessons.length > 3 && (
+                      {classroom.allocatedLessons
+                        .filter(lessonId => lessonDetails[lessonId]) // Only show lessons that exist
+                        .slice(0, 3)
+                        .map((lessonId) => {
+                          const lesson = lessonDetails[lessonId]
+                          return (
+                            <Badge key={lessonId} variant="secondary" className="text-xs">
+                              {lesson.title}
+                            </Badge>
+                          )
+                        })}
+                      {classroom.allocatedLessons.filter(lessonId => lessonDetails[lessonId]).length > 3 && (
                         <Badge variant="outline" className="text-xs">
-                          +{classroom.allocatedLessons.length - 3} more
+                          +{classroom.allocatedLessons.filter(lessonId => lessonDetails[lessonId]).length - 3} more
                         </Badge>
                       )}
                     </div>
@@ -547,7 +584,7 @@ export function MyClassrooms() {
                     className="w-full"
                   >
                     <BookOpen className="w-4 h-4 mr-2" />
-                    Assign Additional Lessons
+                    Assign/Manage Lessons
                   </Button>
                 </div>
               </CardContent>

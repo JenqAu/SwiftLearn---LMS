@@ -129,7 +129,7 @@ export function AssignLessonModal({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Assign Additional Lessons to {classroomName}</DialogTitle>
+          <DialogTitle>Manage Lessons for {classroomName}</DialogTitle>
           {/* Debug info */}
           <div className="text-xs text-gray-500">
             Debug: Selected lessons count: {selectedLessons.length} | 
@@ -258,7 +258,7 @@ export function AssignLessonModal({
               disabled={isSubmitting}
               className={selectedLessons.length === 0 ? "opacity-50" : ""}
             >
-              {isSubmitting ? "Assigning..." : `Assign ${selectedLessons.length} Lesson${selectedLessons.length !== 1 ? 's' : ''}`}
+              {isSubmitting ? "Updating..." : `Update ${selectedLessons.length} Lesson${selectedLessons.length !== 1 ? 's' : ''}`}
             </Button>
           </DialogFooter>
         </form>

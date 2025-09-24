@@ -13,10 +13,9 @@ interface InstructorSidebarProps {
 
 const sidebarItems = [
   { id: "my-courses", label: "My Courses", icon: BookOpen },
-  { id: "settings", label: "Settings", icon: Settings }, // Added Settings tab
-,
   { id: "my-lessons", label: "My Lessons", icon: FileText },
-  { id: "my-classrooms", label: "My Classrooms", icon: Users }
+  { id: "my-classrooms", label: "My Classrooms", icon: Users },
+  { id: "settings", label: "Settings", icon: Settings }
 ]
 
 export function InstructorSidebar({ activeTab, onTabChange }: InstructorSidebarProps) {
@@ -29,7 +28,7 @@ export function InstructorSidebar({ activeTab, onTabChange }: InstructorSidebarP
   }
 
   return (
-    <div className="w-64 bg-card border-r border-border flex flex-col">
+    <div className="fixed left-0 top-0 w-64 bg-card border-r border-border flex flex-col h-screen z-10">
       {/* Header */}
       <div className="p-6">
         <div className="flex items-center gap-2 mb-2">
@@ -42,7 +41,7 @@ export function InstructorSidebar({ activeTab, onTabChange }: InstructorSidebarP
       <Separator />
 
       {/* Navigation */}
-      <nav className="flex-1 p-4">
+      <nav className="p-4">
         <div className="space-y-2">
           {sidebarItems.map((item) => {
             const Icon = item.icon
@@ -60,6 +59,9 @@ export function InstructorSidebar({ activeTab, onTabChange }: InstructorSidebarP
           })}
         </div>
       </nav>
+
+      {/* Spacer to push footer to bottom */}
+      <div className="flex-1"></div>
 
       <Separator />
 
