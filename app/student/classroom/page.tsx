@@ -24,6 +24,7 @@ interface Classroom {
   description?: string
   allocatedLessons: string[]
   enrolledStudents: string[]
+  enrolledStudentsCount?: number // Add this field for calculated count
   enrolledLessonsCount?: number // Add this to track student's enrolled lessons in this classroom
 }
 
@@ -219,7 +220,7 @@ function StudentClassroomContent() {
                         {classroom.enrolledLessonsCount || 0} lesson{(classroom.enrolledLessonsCount || 0) !== 1 ? 's' : ''} allocated
                       </div>
                       <div className="text-sm text-muted-foreground">
-                        {classroom.enrolledStudents.length}/{classroom.maxCapacity} students enrolled
+                        {classroom.enrolledStudentsCount || classroom.enrolledStudents.length}/{classroom.maxCapacity} students enrolled
                       </div>
                     </div>
 

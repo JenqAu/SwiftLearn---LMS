@@ -2,6 +2,7 @@ import { NextApiRequest, NextApiResponse } from "next"
 import { connectToDatabase } from "@/lib/mongodb"
 import Classroom from "@/models/Classroom"
 import Lesson from "@/models/Lesson"
+import StudentLessonEnrollment from "@/models/StudentLessonEnrollment"
 import { randomUUID } from "crypto"
 
 // Function to calculate classroom status based on dates
@@ -55,8 +56,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           }
         }
         
-        // Update status for each classroom based on current date
-        const classroomsWithUpdatedStatus = classrooms.map(classroom => {
+        // Update status for each classroom based on current date and calculate enrolled students
+        const classroomsWithUpdatedStatus = await Promise.all(classrooms.map(async (classroom) => {
           const calculatedStatus = calculateClassroomStatus(
             new Date(classroom.startDate), 
             new Date(classroom.endDate)
@@ -64,18 +65,29 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           
           // Update the classroom status in the database if it's different
           if (classroom.status !== calculatedStatus) {
-            Classroom.findOneAndUpdate(
+            await Classroom.findOneAndUpdate(
               { id: classroom.id },
               { status: calculatedStatus },
               { new: true }
-            ).catch(console.error) // Fire and forget update
+            )
+          }
+          
+          // Calculate enrolled students count based on lesson enrollments
+          let enrolledStudentsCount = 0
+          if (classroom.allocatedLessons && classroom.allocatedLessons.length > 0) {
+            // Get all student enrollments for lessons allocated to this classroom
+            const enrollments = await StudentLessonEnrollment.find({
+              lessonId: { $in: classroom.allocatedLessons }
+            }).distinct('studentId')
+            enrolledStudentsCount = enrollments.length
           }
           
           return {
             ...classroom.toObject(),
-            status: calculatedStatus
+            status: calculatedStatus,
+            enrolledStudentsCount
           }
-        })
+        }))
         
         res.status(200).json(classroomsWithUpdatedStatus)
       } catch (error) {

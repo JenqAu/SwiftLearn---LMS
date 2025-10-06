@@ -24,6 +24,7 @@ interface Classroom {
   status: "active" | "inactive" | "completed"
   maxCapacity: number
   description?: string
+  enrolledStudentsCount?: number // Add this field for calculated count
 }
 
 export function MyClassrooms() {
@@ -505,7 +506,7 @@ export function MyClassrooms() {
                     </div>
                     <div className="flex items-center gap-2">
                       <Users className="w-4 h-4 text-muted-foreground" />
-                      <span>{classroom.enrolledStudents.length}/{classroom.maxCapacity} students</span>
+                      <span>{classroom.enrolledStudentsCount || classroom.enrolledStudents.length}/{classroom.maxCapacity} students</span>
                     </div>
                   </div>
                   
