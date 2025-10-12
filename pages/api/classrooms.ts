@@ -1,28 +1,8 @@
 import { NextApiRequest, NextApiResponse } from "next"
 import { connectToDatabase } from "@/lib/mongodb"
 import Classroom from "@/models/Classroom"
-import Lesson from "@/models/Lesson"
+import LessonClassroom from "@/models/LessonClassroom"
 import { randomUUID } from "crypto"
-
-// Function to calculate classroom status based on dates
-function calculateClassroomStatus(startDate: Date, endDate: Date): "active" | "inactive" | "completed" {
-  const now = new Date()
-  
-  // Set time to start of day for accurate comparison
-  const start = new Date(startDate)
-  const end = new Date(endDate)
-  start.setHours(0, 0, 0, 0)
-  end.setHours(23, 59, 59, 999)
-  now.setHours(0, 0, 0, 0)
-  
-  if (now < start) {
-    return "inactive" // Before start date
-  } else if (now > end) {
-    return "completed" // After end date
-  } else {
-    return "active" // Between start and end date
-  }
-}
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   await connectToDatabase()
@@ -34,50 +14,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         // In production, you'd want to add instructor filtering here
         const classrooms = await Classroom.find({}).sort({ createdAt: -1 })
         
-        // Get all existing lesson IDs for cleanup
-        const existingLessons = await Lesson.find({}, { id: 1 })
-        const existingLessonIds = new Set(existingLessons.map(lesson => lesson.id))
+        // Populate allocatedLessons from the join table
+        const populatedClassrooms = await Promise.all(
+          classrooms.map(async (classroom) => {
+            const allocations = await LessonClassroom.find({ classroomId: classroom.id })
+            const allocatedLessonIds = allocations.map(allocation => allocation.lessonId)
+            
+            return {
+              ...classroom.toObject(),
+              allocatedLessons: allocatedLessonIds
+            }
+          })
+        )
         
-        // Clean up orphaned lesson references in classrooms
-        for (const classroom of classrooms) {
-          const originalAllocatedLessons = classroom.allocatedLessons || []
-          const cleanedAllocatedLessons = originalAllocatedLessons.filter((lessonId: string) => 
-            existingLessonIds.has(lessonId)
-          )
-          
-          // If there were orphaned lessons, update the classroom
-          if (cleanedAllocatedLessons.length !== originalAllocatedLessons.length) {
-            await Classroom.findOneAndUpdate(
-              { id: classroom.id },
-              { allocatedLessons: cleanedAllocatedLessons }
-            )
-            classroom.allocatedLessons = cleanedAllocatedLessons
-          }
-        }
-        
-        // Update status for each classroom based on current date
-        const classroomsWithUpdatedStatus = classrooms.map(classroom => {
-          const calculatedStatus = calculateClassroomStatus(
-            new Date(classroom.startDate), 
-            new Date(classroom.endDate)
-          )
-          
-          // Update the classroom status in the database if it's different
-          if (classroom.status !== calculatedStatus) {
-            Classroom.findOneAndUpdate(
-              { id: classroom.id },
-              { status: calculatedStatus },
-              { new: true }
-            ).catch(console.error) // Fire and forget update
-          }
-          
-          return {
-            ...classroom.toObject(),
-            status: calculatedStatus
-          }
-        })
-        
-        res.status(200).json(classroomsWithUpdatedStatus)
+        res.status(200).json(populatedClassrooms)
       } catch (error) {
         console.error("Error fetching classrooms:", error)
         res.status(500).json({ message: "Error fetching classrooms" })
@@ -90,49 +40,41 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           name,
           type,
           location,
+          link,
           supervisor,
-          duration,
-          startDate,
-          endDate,
-          maxCapacity,
+          capacity,
           description,
           allocatedLessons
         } = req.body
 
         // Validation
-        if (!name || !type || !supervisor || !duration || !startDate || !endDate || !allocatedLessons?.length) {
+        if (!name || !type || !supervisor) {
           return res.status(400).json({ message: "Missing required fields" })
         }
 
-        if (type === "physical" && !location) {
+        if (type === "Physical" && !location) {
           return res.status(400).json({ message: "Location is required for physical classrooms" })
         }
 
-        if (![2, 3, 4].includes(duration)) {
-          return res.status(400).json({ message: "Duration must be 2, 3, or 4 weeks" })
+        if (type === "Online" && !link) {
+          return res.status(400).json({ message: "Link is required for online classrooms" })
         }
 
-        // Parse the provided dates
-        const parsedStartDate = new Date(startDate)
-        const parsedEndDate = new Date(endDate)
-
-        // Calculate initial status based on dates
-        const initialStatus = calculateClassroomStatus(parsedStartDate, parsedEndDate)
+        if (!["Physical", "Online"].includes(type)) {
+          return res.status(400).json({ message: "Type must be 'Physical' or 'Online'" })
+        }
 
         const classroom = new Classroom({
           id: randomUUID(),
           name,
           type,
-          location: type === "physical" ? location : undefined,
+          location: type === "Physical" ? location : undefined,
+          link: type === "Online" ? link : undefined,
           supervisor,
-          duration,
-          startDate: parsedStartDate,
-          endDate: parsedEndDate,
-          maxCapacity: maxCapacity || 30,
+          capacity: capacity || (type === "Physical" ? 30 : 100),
           description,
           enrolledStudents: [],
           allocatedLessons: allocatedLessons || [],
-          status: initialStatus
         })
 
         await classroom.save()
@@ -152,14 +94,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           return res.status(400).json({ message: "Classroom ID is required" })
         }
 
-        // Validate duration if provided
-        if (updates.duration && ![2, 3, 4].includes(updates.duration)) {
-          return res.status(400).json({ message: "Duration must be 2, 3, or 4 weeks" })
+        // Validate location for physical classrooms
+        if (updates.type === "Physical" && !updates.location) {
+          return res.status(400).json({ message: "Location is required for physical classrooms" })
         }
 
-        // Validate location for physical classrooms
-        if (updates.type === "physical" && !updates.location) {
-          return res.status(400).json({ message: "Location is required for physical classrooms" })
+        // Validate link for online classrooms
+        if (updates.type === "Online" && !updates.link) {
+          return res.status(400).json({ message: "Link is required for online classrooms" })
+        }
+
+        // Validate type
+        if (updates.type && !["Physical", "Online"].includes(updates.type)) {
+          return res.status(400).json({ message: "Type must be 'Physical' or 'Online'" })
         }
 
         const classroom = await Classroom.findOneAndUpdate(
@@ -187,6 +134,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           return res.status(400).json({ message: "Classroom ID is required" })
         }
 
+        // First, remove all lesson-classroom allocations for this classroom
+        await LessonClassroom.deleteMany({ classroomId: id })
+
+        // Then delete the classroom
         const classroom = await Classroom.findOneAndDelete({ id })
 
         if (!classroom) {
