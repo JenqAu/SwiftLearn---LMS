@@ -120,9 +120,23 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
+    background: var(--background);
   }
   .font-heading {
     font-family: var(--font-space-grotesk);
   }
+}
+
+/* Background theme classes */
+.blue {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+}
+
+.pink {
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%) !important;
+}
+
+.green {
+  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%) !important;
 }

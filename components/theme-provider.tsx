@@ -3,11 +3,14 @@ import type React from "react"
 import { createContext, useContext, useEffect, useState } from "react"
 
 type Theme = "light" | "dark"
+type BackgroundTheme = "default" | "blue" | "pink" | "green"
 
 interface ThemeContextType {
   theme: Theme
   setTheme: (t: Theme) => void
   toggleTheme: () => void
+  backgroundTheme: BackgroundTheme
+  setBackgroundTheme: (t: BackgroundTheme) => void
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined)
@@ -37,10 +40,32 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     else root.classList.remove("dark")
   }, [theme])
 
-  const setTheme = (t: Theme) => setThemeState(t)
-  const toggleTheme = () => setThemeState((s) => (s === "dark" ? "light" : "dark"))
+  const [backgroundTheme, setBackgroundThemeState] = useState<BackgroundTheme>(() => {
+    try {
+      const stored = localStorage.getItem("swiftlearn_background_theme")
+      if (stored === "default" || stored === "blue" || stored === "pink" || stored === "green") return stored
+    } catch {}
+    return "default" // default
+  })
 
-  return <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>{children}</ThemeContext.Provider>
+  useEffect(() => {
+    try {
+      localStorage.setItem("swiftlearn_background_theme", backgroundTheme)
+    } catch {}
+    const body = document.body
+    // Remove previous theme classes
+    body.classList.remove("blue", "pink", "green")
+    // Add new theme class - only apply in light mode, dark mode should be clean
+    if (theme !== "dark" && backgroundTheme !== "default") {
+      body.classList.add(backgroundTheme)
+    }
+  }, [backgroundTheme, theme])
+
+  const setTheme = (t: Theme) => setThemeState(t)
+  const toggleTheme = () => setThemeState(theme === "light" ? "dark" : "light")
+  const setBackgroundTheme = (t: BackgroundTheme) => setBackgroundThemeState(t)
+
+  return <ThemeContext.Provider value={{ theme, setTheme, toggleTheme, backgroundTheme, setBackgroundTheme }}>{children}</ThemeContext.Provider>
 }
 
 export function useTheme() {
