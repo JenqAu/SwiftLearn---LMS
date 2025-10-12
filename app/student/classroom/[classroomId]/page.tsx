@@ -12,14 +12,11 @@ import { MapPin, Calendar, Users, Clock, ArrowLeft, BookOpen, Award, Info } from
 interface Classroom {
   id: string
   name: string
-  type: "online" | "physical"
+  type: "Online" | "Physical"
   location?: string
+  link?: string
   supervisor: string
-  duration: number
-  startDate: string
-  endDate: string
-  status: "active" | "inactive" | "completed"
-  maxCapacity: number
+  capacity: number
   description?: string
   allocatedLessons: string[]
   enrolledStudents: string[]
@@ -113,19 +110,6 @@ function StudentClassroomDetailContent() {
     }
   }
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "active":
-        return "bg-green-100 text-green-800 border-green-200"
-      case "inactive":
-        return "bg-yellow-100 text-yellow-800 border-yellow-200"
-      case "completed":
-        return "bg-gray-100 text-gray-800 border-gray-200"
-      default:
-        return "bg-gray-100 text-gray-800 border-gray-200"
-    }
-  }
-
   const getLessonStatusColor = (status: string) => {
     switch (status) {
       case "published":
@@ -213,9 +197,6 @@ function StudentClassroomDetailContent() {
                   <CardTitle className="text-3xl flex items-center gap-3">
                     <BookOpen className="w-8 h-8 text-primary" />
                     {classroom.name}
-                    <Badge className={getStatusColor(classroom.status)}>
-                      {classroom.status}
-                    </Badge>
                     <Badge variant="outline">
                       {classroom.type}
                     </Badge>
@@ -230,22 +211,23 @@ function StudentClassroomDetailContent() {
                       <span>Supervisor: {classroom.supervisor}</span>
                     </div>
                     <div className="flex items-center gap-2 text-base text-muted-foreground">
-                      <Clock className="w-4 h-4 text-primary" />
-                      <span>{classroom.duration} weeks</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-base text-muted-foreground">
-                      <Calendar className="w-4 h-4 text-primary" />
-                      <span>{formatDate(classroom.startDate)} - {formatDate(classroom.endDate)}</span>
+                      <Users className="w-4 h-4 text-primary" />
+                      <span>Capacity: {classroom.enrolledStudents.length}/{classroom.capacity}</span>
                     </div>
                   </div>
                 </div>
               </div>
             </CardHeader>
             <CardContent>
-              {classroom.location && (
+              {classroom.type === "Physical" && classroom.location && (
                 <div className="flex items-center gap-2 mb-3">
                   <MapPin className="w-4 h-4 text-primary" />
                   <span className="text-base">{classroom.location}</span>
+                </div>
+              )}
+              {classroom.type === "Online" && classroom.link && (
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="text-base">Meeting Link: <a href={classroom.link} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{classroom.link}</a></span>
                 </div>
               )}
               <div className="text-lg text-muted-foreground mt-2">{classroom.description}</div>

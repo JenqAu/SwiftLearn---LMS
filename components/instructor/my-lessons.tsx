@@ -14,6 +14,7 @@ interface Lesson {
   id: string
   title: string
   description: string
+  objective?: string
   courseId: string
   courseTitle?: string
   status: "draft" | "published"
@@ -22,6 +23,9 @@ interface Lesson {
   designer: string
   allocatedClassrooms: string[]
   createdAt: string
+  prerequisites?: string[]
+  readingList?: string[]
+  assignmentList?: string[]
 }
 
 export function MyLessons() {
@@ -77,6 +81,7 @@ export function MyLessons() {
           id: lesson.id,
           title: lesson.title,
           description: lesson.description,
+          objective: lesson.objective,
           courseId: lesson.courseId,
           courseTitle: lesson.courseId ? courseMap[lesson.courseId]?.title || "Unknown Course" : "Unassigned",
           status: lesson.status,
@@ -84,7 +89,10 @@ export function MyLessons() {
           estimatedEffortPerWeek: lesson.estimatedEffortPerWeek,
           designer: lesson.designer,
           allocatedClassrooms: lesson.allocatedClassrooms || [],
-          createdAt: lesson.createdAt || new Date().toISOString()
+          createdAt: lesson.createdAt || new Date().toISOString(),
+          prerequisites: lesson.prerequisites || [],
+          readingList: lesson.readingList || [],
+          assignmentList: lesson.assignmentList || []
         }))
 
         setLessons(enrichedLessons)
@@ -163,11 +171,15 @@ export function MyLessons() {
               ...lesson,
               title: updatedLesson.title,
               description: updatedLesson.description,
+              objective: updatedLesson.objective,
               status: updatedLesson.status,
               credits: updatedLesson.credits,
               estimatedEffortPerWeek: updatedLesson.estimatedEffortPerWeek,
               courseId: updatedLesson.courseId,
               courseTitle: updatedLesson.courseId ? courseMap[updatedLesson.courseId]?.title || "Unknown Course" : "Unassigned",
+              prerequisites: updatedLesson.prerequisites || [],
+              readingList: updatedLesson.readingList || [],
+              assignmentList: updatedLesson.assignmentList || []
             }
           }
           return lesson
@@ -233,6 +245,7 @@ export function MyLessons() {
           id: newLesson.id,
           title: newLesson.title,
           description: newLesson.description,
+          objective: newLesson.objective,
           courseId: newLesson.courseId,
           courseTitle: newLesson.courseId ? courseMap[newLesson.courseId]?.title || "Unknown Course" : "Unassigned",
           status: newLesson.status,
@@ -240,7 +253,10 @@ export function MyLessons() {
           estimatedEffortPerWeek: newLesson.estimatedEffortPerWeek,
           designer: newLesson.designer,
           allocatedClassrooms: newLesson.allocatedClassrooms || [],
-          createdAt: newLesson.createdAt || new Date().toISOString()
+          createdAt: newLesson.createdAt || new Date().toISOString(),
+          prerequisites: newLesson.prerequisites || [],
+          readingList: newLesson.readingList || [],
+          assignmentList: newLesson.assignmentList || []
         }
 
         setLessons(prev => [enrichedLesson, ...prev])
