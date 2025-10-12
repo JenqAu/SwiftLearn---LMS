@@ -13,16 +13,13 @@ import { useAuth } from "@/lib/auth-context"
 interface Classroom {
   id: string
   name: string
-  type: "online" | "physical"
+  type: "Physical" | "Online"
   location?: string
+  link?: string
   enrolledStudents: string[]
   allocatedLessons: string[]
   supervisor: string
-  duration: 2 | 3 | 4
-  startDate: string
-  endDate: string
-  status: "active" | "inactive" | "completed"
-  maxCapacity: number
+  capacity: number
   description?: string
 }
 
@@ -240,13 +237,30 @@ export function MyClassrooms() {
 
       // Allocate new lessons
       if (lessonsToAllocate.length > 0) {
+        // Create default allocations for each lesson (next Monday at 9 AM for 2 hours)
+        const defaultAllocations = lessonsToAllocate.map(lessonId => {
+          const nextMonday = new Date()
+          nextMonday.setDate(nextMonday.getDate() + (1 + 7 - nextMonday.getDay()) % 7)
+          nextMonday.setHours(9, 0, 0, 0) // 9 AM
+
+          const endTime = new Date(nextMonday)
+          endTime.setHours(11, 0, 0, 0) // 11 AM (2 hours later)
+
+          return {
+            lessonId,
+            startTime: nextMonday.toISOString(),
+            endTime: endTime.toISOString(),
+            duration: 120 // 2 hours in minutes
+          }
+        })
+
         const allocateRes = await fetch('/api/allocate-lessons', {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ 
-            lessonIds: lessonsToAllocate, 
-            classroomId: assigningClassroom.id, 
-            action: "allocate" 
+          body: JSON.stringify({
+            allocations: defaultAllocations,
+            classroomId: assigningClassroom.id,
+            action: "allocate"
           }),
         });
 
@@ -308,42 +322,6 @@ export function MyClassrooms() {
       console.error("Error updating lesson assignments:", error);
       alert("Failed to update lesson assignments. Please try again.");
     }
-  }
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "active":
-        return "bg-green-100 text-green-800"
-      case "inactive":
-        return "bg-gray-100 text-gray-800"
-      case "completed":
-        return "bg-blue-100 text-blue-800"
-      default:
-        return "bg-gray-100 text-gray-800"
-    }
-  }
-
-  const calculateClassroomStatus = (startDate: string, endDate: string): "active" | "inactive" | "completed" => {
-    const now = new Date()
-    const start = new Date(startDate)
-    const end = new Date(endDate)
-    
-    // Set time to start of day for accurate comparison
-    now.setHours(0, 0, 0, 0)
-    start.setHours(0, 0, 0, 0)
-    end.setHours(23, 59, 59, 999)
-    
-    if (now < start) {
-      return "inactive" // Before start date
-    } else if (now > end) {
-      return "completed" // After end date
-    } else {
-      return "active" // Between start and end date
-    }
-  }
-
-  const getActualStatus = (classroom: Classroom) => {
-    return calculateClassroomStatus(classroom.startDate, classroom.endDate)
   }
 
   const formatDate = (dateString: string) => {
@@ -473,9 +451,6 @@ export function MyClassrooms() {
                   </div>
                 </div>
                 <div className="flex gap-2 flex-wrap">
-                  <Badge className={getStatusColor(getActualStatus(classroom))}>
-                    {getActualStatus(classroom)}
-                  </Badge>
                   <Badge variant="outline">
                     {classroom.type}
                   </Badge>
@@ -484,13 +459,13 @@ export function MyClassrooms() {
               <CardContent className="space-y-4">
                 <div className="space-y-3 text-sm">
                   {/* Location/Type Info - Added Indicator for both online and physical */}
-                  {classroom.type === "physical" && classroom.location && (
+                  {classroom.type === "Physical" && classroom.location && (
                     <div className="flex items-center gap-2">
                       <MapPin className="w-4 h-4 text-muted-foreground" />
                       <span>{classroom.location}</span>
                     </div>
                   )}
-                  {classroom.type === "online" && (
+                  {classroom.type === "Online" && (
                     <div className="flex items-center gap-2">
                       <Globe className="w-4 h-4 text-muted-foreground" />
                       <span>Online Classroom</span>
@@ -505,38 +480,14 @@ export function MyClassrooms() {
                     </div>
                     <div className="flex items-center gap-2">
                       <Users className="w-4 h-4 text-muted-foreground" />
-                      <span>{classroom.enrolledStudents.length}/{classroom.maxCapacity} students</span>
+                      <span>Capacity: {classroom.capacity} students</span>
                     </div>
                   </div>
                   
-                  {/* Duration and Lessons in a row */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div className="flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-muted-foreground" />
-                      <span>{classroom.duration} weeks duration</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="w-4 h-4 text-muted-foreground">📚</div>
-                      <span>{classroom.allocatedLessons.filter(lessonId => lessonDetails[lessonId]).length} lessons allocated</span>
-                    </div>
-                  </div>
-                  
-                  {/* Date Information - More Prominent */}
-                  <div className="bg-muted/50 rounded-lg p-3 space-y-2">
-                    <div className="flex items-center gap-2 font-medium text-muted-foreground">
-                      <Calendar className="w-4 h-4" />
-                      <span className="text-xs uppercase tracking-wide">Schedule</span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
-                      <div>
-                        <span className="text-muted-foreground">Start:</span> 
-                        <span className="ml-1 font-medium">{formatDate(classroom.startDate)}</span>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">End:</span> 
-                        <span className="ml-1 font-medium">{formatDate(classroom.endDate)}</span>
-                      </div>
-                    </div>
+                  {/* Lessons allocated */}
+                  <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 text-muted-foreground">📚</div>
+                    <span>{classroom.allocatedLessons.filter(lessonId => lessonDetails[lessonId]).length} lessons allocated</span>
                   </div>
                 </div>
                 {classroom.description && (
@@ -570,23 +521,6 @@ export function MyClassrooms() {
                   </div>
                 )}
                 
-                {/* Assign Lesson Button */}
-                <div className="pt-3 border-t">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      // Always get the latest classroom object by ID from classrooms state
-                      const latest = classrooms.find(c => c.id === classroom.id);
-                      if (latest) setAssigningClassroom(latest);
-                      setIsAssignLessonModalOpen(true);
-                    }}
-                    className="w-full"
-                  >
-                    <BookOpen className="w-4 h-4 mr-2" />
-                    Assign/Manage Lessons
-                  </Button>
-                </div>
               </CardContent>
             </Card>
           ))}
@@ -597,7 +531,6 @@ export function MyClassrooms() {
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         onSubmit={handleCreateClassroom}
-        courses={courses}
       />
 
       <EditClassroomModal
