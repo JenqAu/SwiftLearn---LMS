@@ -119,7 +119,7 @@ function StudentClassroomContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-background to-muted flex">
+      <div className="min-h-screen flex">
         <StudentSidebar activeTab={activeTab} onTabChange={setActiveTab} />
         <div className="flex-1">
           <div className="container mx-auto px-4 py-8">
@@ -134,7 +134,7 @@ function StudentClassroomContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background to-muted flex">
+    <div className="min-h-screen flex">
       <StudentSidebar activeTab={activeTab} onTabChange={setActiveTab} />
 
       <div className="flex-1">

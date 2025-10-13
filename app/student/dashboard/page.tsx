@@ -1,6 +1,6 @@
 "use client"
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { BookOpen, PlayCircle, Search, UserMinus } from "lucide-react"
@@ -11,6 +11,10 @@ import { useAuth } from "@/lib/auth-context"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { Label } from "@/components/ui/label"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { useTheme } from "@/components/theme-provider"
+import { useSearchParams } from "next/navigation"
 
 function StudentDashboardContent() {
   const [activeTab, setActiveTab] = useState("my-courses")
@@ -18,6 +22,14 @@ function StudentDashboardContent() {
   const { user } = useAuth()
   const [courses, setCourses] = useState<any[]>([])
   const [unenrolling, setUnenrolling] = useState<string | null>(null)
+  const searchParams = useSearchParams()
+
+  useEffect(() => {
+    const tab = searchParams?.get("tab")
+    if (tab === "settings") {
+      setActiveTab("settings")
+    }
+  }, [searchParams])
 
   useEffect(() => {
     if (user?.id) {
@@ -59,8 +71,62 @@ function StudentDashboardContent() {
     }
   }
 
+  const Settings = () => {
+    const { backgroundTheme, setBackgroundTheme } = useTheme()
+    const [selectedBackground, setSelectedBackground] = useState(backgroundTheme)
+
+    const handleBackgroundChange = (value: "default" | "blue" | "pink" | "green" | "pokemon" | "nature" | "taylor") => {
+      setSelectedBackground(value)
+      setBackgroundTheme(value)
+    }
+
+    return (
+      <div className="p-6">
+        <h2 className="font-heading text-2xl font-bold text-foreground mb-8">Student Settings</h2>
+        <Card>
+          <CardHeader>
+            <CardTitle>Background Theme</CardTitle>
+            <CardDescription>Choose a background for your dashboard. Background themes only apply in light mode.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <RadioGroup value={selectedBackground} onValueChange={handleBackgroundChange}>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="default" id="default" />
+                <Label htmlFor="default">Default</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="blue" id="blue" />
+                <Label htmlFor="blue">Blue</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="pink" id="pink" />
+                <Label htmlFor="pink">Pink</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="green" id="green" />
+                <Label htmlFor="green">Green</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="pokemon" id="pokemon" />
+                <Label htmlFor="pokemon">Pokemon</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="nature" id="nature" />
+                <Label htmlFor="nature">Nature</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="taylor" id="taylor" />
+                <Label htmlFor="taylor">Taylor Swift</Label>
+              </div>
+            </RadioGroup>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background to-muted flex">
+    <div className="min-h-screen flex">
       <StudentSidebar activeTab={activeTab} onTabChange={setActiveTab} />
 
       <div className="flex-1">
@@ -72,7 +138,12 @@ function StudentDashboardContent() {
                 Welcome Back, {user?.firstName || "Student"}!
               </h1>
               <p className="text-lg text-muted-foreground">
-                Continue your learning journey with SwiftLearn
+                {activeTab === "my-courses"
+                  ? "Continue your learning journey with SwiftLearn"
+                  : activeTab === "settings"
+                  ? "Customize your dashboard settings"
+                  : "Continue your learning journey with SwiftLearn"
+                }
               </p>
             </div>
 
@@ -89,62 +160,66 @@ function StudentDashboardContent() {
             </Link>
           </div>
 
-          {/* Content - Only My Courses */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="font-heading flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-primary" />
-                My Enrolled Courses
-              </CardTitle>
-              {/* <CardDescription>Track your progress and continue learning</CardDescription> */}
-            </CardHeader>
-            <CardContent>
-              {courses.length === 0 ? (
-                <div className="text-center py-8">
-                  <p className="text-muted-foreground mb-4">You haven't enrolled in any courses yet.</p>
-                  <Link href="/student/enrollment">
-                    <Button>Browse Available Courses</Button>
-                  </Link>
-                </div>
-              ) : (
-                <div className="space-y-6">
-                  {courses.map((course) => (
-                    <div key={course.id} className="border rounded-lg p-4 hover:bg-muted/50 transition-colors">
-                      <Link href={`/student/course/${course.id}`} className="block">
-                        <div className="flex items-start justify-between mb-3">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-1">
-                              <h3 className="font-heading font-semibold text-lg">{course.title}</h3>
-                              <Badge variant="secondary">{course.status}</Badge>
+          {/* Content - My Courses or Settings */}
+          {activeTab === "my-courses" ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="font-heading flex items-center gap-2">
+                  <BookOpen className="w-5 h-5 text-primary" />
+                  My Enrolled Courses
+                </CardTitle>
+                {/* <CardDescription>Track your progress and continue learning</CardDescription> */}
+              </CardHeader>
+              <CardContent>
+                {courses.length === 0 ? (
+                  <div className="text-center py-8">
+                    <p className="text-muted-foreground mb-4">You haven't enrolled in any courses yet.</p>
+                    <Link href="/student/enrollment">
+                      <Button>Browse Available Courses</Button>
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    {courses.map((course) => (
+                      <div key={course.id} className="border rounded-lg p-4 hover:bg-muted/50 transition-colors">
+                        <Link href={`/student/course/${course.id}`} className="block">
+                          <div className="flex items-start justify-between mb-3">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 mb-1">
+                                <h3 className="font-heading font-semibold text-lg">{course.title}</h3>
+                                <Badge variant="secondary">{course.status}</Badge>
+                              </div>
+                              <p className="text-sm text-muted-foreground">Director: {course.director}</p>
                             </div>
-                            <p className="text-sm text-muted-foreground">Director: {course.director}</p>
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              onClick={(e) => handleUnenroll(course.id, e)}
+                              disabled={unenrolling === course.id}
+                              className="flex items-center gap-1"
+                            >
+                              <UserMinus className="w-3 h-3" />
+                              {unenrolling === course.id ? 'Unenrolling...' : 'Unenroll'}
+                            </Button>
                           </div>
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            onClick={(e) => handleUnenroll(course.id, e)}
-                            disabled={unenrolling === course.id}
-                            className="flex items-center gap-1"
-                          >
-                            <UserMinus className="w-3 h-3" />
-                            {unenrolling === course.id ? 'Unenrolling...' : 'Unenroll'}
-                          </Button>
-                        </div>
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-muted-foreground">
-                            Total Credit: {course.totalCredit}
-                          </span>
-                          <span className="text-muted-foreground">
-                            Enrolled: {course.studentsEnrolled?.length || 0} students
-                          </span>
-                        </div>
-                      </Link>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="text-muted-foreground">
+                              Total Credit: {course.totalCredit}
+                            </span>
+                            <span className="text-muted-foreground">
+                              Enrolled: {course.studentsEnrolled?.length || 0} students
+                            </span>
+                          </div>
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ) : activeTab === "settings" ? (
+            <Settings />
+          ) : null}
         </div>
       </div>
     </div>

@@ -41,7 +41,7 @@ export function StudentSidebar({ activeTab, onTabChange }: StudentSidebarProps) 
         // Profile page not implemented yet
         break
       case "settings":
-        // Settings page not implemented yet
+        router.push("/student/dashboard?tab=settings")
         break
     }
   }
