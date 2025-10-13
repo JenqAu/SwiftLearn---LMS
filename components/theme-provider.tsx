@@ -3,7 +3,7 @@ import type React from "react"
 import { createContext, useContext, useEffect, useState } from "react"
 
 type Theme = "light" | "dark"
-type BackgroundTheme = "default" | "blue" | "pink" | "green"
+type BackgroundTheme = "default" | "blue" | "pink" | "green" | "pokemon"
 
 interface ThemeContextType {
   theme: Theme
@@ -43,7 +43,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [backgroundTheme, setBackgroundThemeState] = useState<BackgroundTheme>(() => {
     try {
       const stored = localStorage.getItem("swiftlearn_background_theme")
-      if (stored === "default" || stored === "blue" || stored === "pink" || stored === "green") return stored
+      if (stored === "default" || stored === "blue" || stored === "pink" || stored === "green" || stored === "pokemon") return stored
     } catch {}
     return "default" // default
   })
@@ -54,10 +54,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     } catch {}
     const body = document.body
     // Remove previous theme classes
-    body.classList.remove("blue", "pink", "green")
+    body.classList.remove("blue", "pink", "green", "theme-pokemon")
     // Add new theme class - only apply in light mode, dark mode should be clean
     if (theme !== "dark" && backgroundTheme !== "default") {
-      body.classList.add(backgroundTheme)
+      if (backgroundTheme === "pokemon") {
+        body.classList.add("theme-pokemon")
+      } else {
+        body.classList.add(backgroundTheme)
+      }
     }
   }, [backgroundTheme, theme])
 

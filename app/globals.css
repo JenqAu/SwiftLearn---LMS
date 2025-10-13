@@ -128,6 +128,14 @@
   }
 }
 
+/* Special theme for pokemon with image */
+.theme-pokemon {
+  background-image: url('/pokemon.jpg') !important;
+  background-size: cover !important;
+  background-position: center !important;
+  background-attachment: fixed !important;
+}
+
 /* Background theme classes */
 .blue {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;

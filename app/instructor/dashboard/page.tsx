@@ -22,7 +22,7 @@ function InstructorDashboardContent() {
     const { backgroundTheme, setBackgroundTheme } = useTheme()
     const [selectedBackground, setSelectedBackground] = useState(backgroundTheme)
 
-    const handleBackgroundChange = (value: "default" | "blue" | "pink" | "green") => {
+    const handleBackgroundChange = (value: "default" | "blue" | "pink" | "green" | "pokemon") => {
       setSelectedBackground(value)
       setBackgroundTheme(value)
     }
@@ -52,6 +52,10 @@ function InstructorDashboardContent() {
               <div className="flex items-center space-x-2">
                 <RadioGroupItem value="green" id="green" />
                 <Label htmlFor="green">Green</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="pokemon" id="pokemon" />
+                <Label htmlFor="pokemon">Pokemon</Label>
               </div>
             </RadioGroup>
           </CardContent>
