@@ -69,6 +69,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         classroomAllocations
       } = req.body
 
+      // Check if lesson ID already exists
+      const existingLesson = await Lesson.findOne({ id })
+      if (existingLesson) {
+        return res.status(400).json({ error: `Lesson with ID "${id}" already exists. Please choose a different unit identifier.` })
+      }
+
       // Check for circular prerequisites
       if (prerequisites && prerequisites.length > 0) {
         const hasCircular = await hasCircularPrerequisites(id, prerequisites)
@@ -121,6 +127,25 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             
             const endDateTime = new Date(targetDate)
             endDateTime.setHours(endHour, endMinute, 0, 0)
+
+            // Check for overlapping allocations in the same classroom at the same time
+            const overlappingAllocation = await LessonClassroom.findOne({
+              classroomId,
+              $or: [
+                {
+                  $and: [
+                    { startTime: { $lt: endDateTime } },
+                    { endTime: { $gt: startDateTime } }
+                  ]
+                }
+              ]
+            })
+
+            if (overlappingAllocation) {
+              return res.status(400).json({ 
+                error: `Time slot conflict: Classroom is already allocated from ${overlappingAllocation.startTime.toLocaleTimeString()} to ${overlappingAllocation.endTime.toLocaleTimeString()} on ${dayOfWeek}.` 
+              })
+            }
             
             await LessonClassroom.create({
               lessonId: id,
@@ -246,6 +271,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
               
               const endDateTime = new Date(targetDate)
               endDateTime.setHours(endHour, endMinute, 0, 0)
+
+              // Check for overlapping allocations in the same classroom at the same time (excluding this lesson)
+              const overlappingAllocation = await LessonClassroom.findOne({
+                classroomId,
+                lessonId: { $ne: id }, // Exclude current lesson
+                $or: [
+                  {
+                    $and: [
+                      { startTime: { $lt: endDateTime } },
+                      { endTime: { $gt: startDateTime } }
+                    ]
+                  }
+                ]
+              })
+
+              if (overlappingAllocation) {
+                return res.status(400).json({ 
+                  error: `Time slot conflict: Classroom is already allocated from ${overlappingAllocation.startTime.toLocaleTimeString()} to ${overlappingAllocation.endTime.toLocaleTimeString()} on ${dayOfWeek}.` 
+                })
+              }
               
               await LessonClassroom.create({
                 lessonId: id,

@@ -292,6 +292,42 @@ export function EditLessonModal({
       }
     }
     
+    // Validate for overlapping time slots on the same classroom and day
+    const classroomDayGroups: { [key: string]: typeof classroomAllocations } = {}
+    for (const alloc of classroomAllocations) {
+      const key = `${alloc.classroomId}-${alloc.dayOfWeek}`
+      if (!classroomDayGroups[key]) {
+        classroomDayGroups[key] = []
+      }
+      classroomDayGroups[key].push(alloc)
+    }
+    
+    for (const [key, allocations] of Object.entries(classroomDayGroups)) {
+      if (allocations.length > 1) {
+        const classroom = classrooms.find(c => c.id === allocations[0].classroomId)
+        const dayOfWeek = allocations[0].dayOfWeek
+        
+        // Sort allocations by start time for easier overlap checking
+        const sortedAllocations = allocations.sort((a, b) => a.startTime.localeCompare(b.startTime))
+        
+        for (let i = 0; i < sortedAllocations.length - 1; i++) {
+          const current = sortedAllocations[i]
+          const next = sortedAllocations[i + 1]
+          
+          const currentStart = new Date(`2024-01-01T${current.startTime}`)
+          const currentEnd = new Date(`2024-01-01T${current.endTime}`)
+          const nextStart = new Date(`2024-01-01T${next.startTime}`)
+          const nextEnd = new Date(`2024-01-01T${next.endTime}`)
+          
+          // Check for overlap: current overlaps with next if current.start < next.end AND next.start < current.end
+          if (currentStart < nextEnd && nextStart < currentEnd) {
+            alert(`Time slot overlap detected for ${classroom?.name} on ${dayOfWeek}. The time slots ${current.startTime}-${current.endTime} and ${next.startTime}-${next.endTime} overlap.`)
+            return
+          }
+        }
+      }
+    }
+    
     setIsSubmitting(true)
     await onSubmit({
       id,

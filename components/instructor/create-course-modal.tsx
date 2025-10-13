@@ -117,8 +117,8 @@ export function CreateCourseModal({
             {instructors.length === 0 ? (
               <option disabled>Loading instructors...</option>
             ) : (
-              instructors.map((instructor) => (
-                <option key={instructor.id} value={instructor.id}>
+              instructors.map((instructor, index) => (
+                <option key={`${instructor.id}-${index}`} value={instructor.id}>
                   {instructor.firstName} {instructor.lastName}
                 </option>
               ))

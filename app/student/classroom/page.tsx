@@ -20,6 +20,7 @@ interface Classroom {
   supervisor: string
   capacity: number
   description?: string
+  allocations?: any[] // New field for classroom allocations
 }
 
 interface Lesson {
@@ -63,17 +64,25 @@ function StudentClassroomContent() {
       const lessonsRes = await fetch(`/api/lessons?ids=${enrolledLessonIds.join(',')}`)
       const lessonsData = await lessonsRes.json()
 
-      // Group lessons by allocated classrooms
-      const classroomMap: Record<string, Lesson[]> = {}
-      lessonsData.forEach((lesson: Lesson) => {
-        if (lesson.allocatedClassrooms && lesson.allocatedClassrooms.length > 0) {
-          lesson.allocatedClassrooms.forEach((classroomId: string) => {
-            if (!classroomMap[classroomId]) {
-              classroomMap[classroomId] = []
-            }
-            classroomMap[classroomId].push(lesson)
-          })
+      // For each enrolled lesson, get classroom allocations
+      const classroomAllocationsPromises = enrolledLessonIds.map((lessonId: string) =>
+        fetch(`/api/lesson-classroom?lessonId=${lessonId}`).then(res => res.json())
+      )
+
+      const classroomAllocationsArrays = await Promise.all(classroomAllocationsPromises)
+      const allAllocations = classroomAllocationsArrays.flat()
+
+      // Group allocations by classroom
+      const classroomMap: Record<string, any[]> = {}
+      allAllocations.forEach((allocation: any) => {
+        const classroomId = allocation.classroomId
+        if (!classroomMap[classroomId]) {
+          classroomMap[classroomId] = []
         }
+        classroomMap[classroomId].push({
+          ...allocation,
+          lesson: lessonsData.find((l: any) => l.id === allocation.lessonId)
+        })
       })
 
       // Get unique classroom IDs
@@ -92,7 +101,13 @@ function StudentClassroomContent() {
         classroomIds.includes(classroom.id)
       )
 
-      setClassrooms(studentClassrooms)
+      // Add allocation details to classrooms
+      const classroomsWithAllocations = studentClassrooms.map(classroom => ({
+        ...classroom,
+        allocations: classroomMap[classroom.id] || []
+      }))
+
+      setClassrooms(classroomsWithAllocations)
       setLessons(classroomMap)
 
     } catch (error) {
@@ -103,18 +118,21 @@ function StudentClassroomContent() {
   }
 
   const getClassroomCoursesDisplay = (classroom: Classroom) => {
-    const classroomLessons = lessons[classroom.id] || []
-    if (classroomLessons.length === 0) {
-      return "No lessons assigned"
+    const allocations = classroom.allocations || []
+    if (allocations.length === 0) {
+      return "No lessons scheduled"
     }
 
-    // Get unique course names
-    const courseNames = new Set<string>()
-    classroomLessons.forEach(lesson => {
-      // We would need to fetch course details here, but for now just show lesson count
+    // Get unique lesson titles
+    const lessonTitles = new Set<string>()
+    allocations.forEach(allocation => {
+      if (allocation.lesson?.title) {
+        lessonTitles.add(allocation.lesson.title)
+      }
     })
 
-    return `${classroomLessons.length} lesson${classroomLessons.length !== 1 ? 's' : ''} available`
+    const lessonCount = lessonTitles.size
+    return `${lessonCount} lesson${lessonCount !== 1 ? 's' : ''} scheduled`
   }
 
   if (loading) {
@@ -202,6 +220,34 @@ function StudentClassroomContent() {
                           <span>{classroom.enrolledStudents.length}/{classroom.capacity} students</span>
                         </div>
                       </div>
+
+                      {/* Scheduled Lessons */}
+                      {classroom.allocations && classroom.allocations.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="text-sm font-medium text-foreground">Scheduled Sessions:</div>
+                          <div className="space-y-1 max-h-20 overflow-y-auto">
+                            {classroom.allocations.slice(0, 3).map((allocation: any, index: number) => {
+                              const startTime = new Date(allocation.startTime)
+                              const endTime = new Date(allocation.endTime)
+                              const dayOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][startTime.getDay()]
+                              
+                              return (
+                                <div key={index} className="text-xs bg-muted/50 rounded px-2 py-1">
+                                  <div className="font-medium">{allocation.lesson?.title || 'Unknown Lesson'}</div>
+                                  <div className="text-muted-foreground">
+                                    {dayOfWeek} • {startTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} - {endTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                                  </div>
+                                </div>
+                              )
+                            })}
+                            {classroom.allocations.length > 3 && (
+                              <div className="text-xs text-muted-foreground">
+                                +{classroom.allocations.length - 3} more sessions
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
                     {classroom.description && (
                       <p className="text-sm text-muted-foreground border-t pt-2">

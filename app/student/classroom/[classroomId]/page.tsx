@@ -20,6 +20,7 @@ interface Classroom {
   description?: string
   allocatedLessons: string[]
   enrolledStudents: string[]
+  allocations?: any[] // New field for classroom allocations
 }
 
 interface Lesson {
@@ -71,20 +72,31 @@ function StudentClassroomDetailContent() {
       // Extract lesson IDs the student is enrolled in
       const enrolledLessonIds = enrolledLessonsData.map((enrollment: any) => enrollment.lessonId)
 
-      // Get lesson details for enrolled lessons
-      const lessonsRes = await fetch(`/api/lessons?ids=${enrolledLessonIds.join(',')}`)
-      const lessonsData = await lessonsRes.json()
-
-      // Filter lessons that are allocated to this classroom
-      const classroomLessons = lessonsData.filter((lesson: any) =>
-        lesson.allocatedClassrooms && lesson.allocatedClassrooms.includes(classroomId)
+      // Get classroom allocations for enrolled lessons
+      const allocationsPromises = enrolledLessonIds.map((lessonId: string) =>
+        fetch(`/api/lesson-classroom?lessonId=${lessonId}`).then(res => res.json())
       )
 
-      if (classroomLessons.length === 0) {
+      const allocationsArrays = await Promise.all(allocationsPromises)
+      const allAllocations = allocationsArrays.flat()
+
+      // Filter allocations for this specific classroom
+      const classroomAllocations = allAllocations.filter((allocation: any) =>
+        allocation.classroomId === classroomId
+      )
+
+      if (classroomAllocations.length === 0) {
         setError("You don't have any enrolled lessons allocated to this classroom")
         setLoading(false)
         return
       }
+
+      // Get unique lesson IDs from allocations
+      const allocatedLessonIds = [...new Set(classroomAllocations.map((alloc: any) => alloc.lessonId))]
+
+      // Get lesson details for allocated lessons
+      const lessonsRes = await fetch(`/api/lessons?ids=${allocatedLessonIds.join(',')}`)
+      const lessonsData = await lessonsRes.json()
 
       // Fetch classroom details
       const classroomRes = await fetch(`/api/classrooms`)
@@ -97,10 +109,21 @@ function StudentClassroomDetailContent() {
         return
       }
 
-      setClassroom(foundClassroom)
+      // Add allocations to classroom
+      const classroomWithAllocations = {
+        ...foundClassroom,
+        allocations: classroomAllocations
+      }
 
-      // Set only the student's enrolled lessons that are allocated to this classroom
-      setLessons(classroomLessons)
+      setClassroom(classroomWithAllocations)
+
+      // Set lessons with allocation information
+      const lessonsWithAllocations = lessonsData.map((lesson: any) => ({
+        ...lesson,
+        allocations: classroomAllocations.filter((alloc: any) => alloc.lessonId === lesson.id)
+      }))
+
+      setLessons(lessonsWithAllocations)
 
     } catch (error) {
       console.error('Failed to fetch classroom details:', error)
@@ -282,6 +305,30 @@ function StudentClassroomDetailContent() {
                       <div className="text-base text-foreground mb-3">
                         <span className="font-semibold text-primary">Description:</span> {lesson.description}
                       </div>
+                      
+                      {/* Show scheduling information */}
+                      {lesson.allocations && lesson.allocations.length > 0 && (
+                        <div className="mt-4 p-3 bg-primary/5 rounded-lg border border-primary/20">
+                          <div className="text-sm font-semibold text-primary mb-2">Scheduled Sessions:</div>
+                          <div className="space-y-1">
+                            {lesson.allocations.map((allocation: any, index: number) => {
+                              const startTime = new Date(allocation.startTime)
+                              const endTime = new Date(allocation.endTime)
+                              const dayOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][startTime.getDay()]
+                              
+                              return (
+                                <div key={index} className="text-sm bg-white/50 rounded px-2 py-1">
+                                  <div className="font-medium">{dayOfWeek}</div>
+                                  <div className="text-muted-foreground">
+                                    {startTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} - {endTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                                    ({Math.round(allocation.duration / 60)}h {allocation.duration % 60}m)
+                                  </div>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 ))}
