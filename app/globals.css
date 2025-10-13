@@ -136,6 +136,14 @@
   background-attachment: fixed !important;
 }
 
+/* Special theme for nature with image */
+.theme-nature {
+  background-image: url('/nature.jpg') !important;
+  background-size: cover !important;
+  background-position: center !important;
+  background-attachment: fixed !important;
+}
+
 /* Background theme classes */
 .blue {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
