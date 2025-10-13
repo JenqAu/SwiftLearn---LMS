@@ -130,18 +130,59 @@
 
 /* Special theme for pokemon with image */
 .theme-pokemon {
-  background-image: url('/pokemon.jpg') !important;
+  background-image: url('/pokemon3.jpg') !important;
   background-size: cover !important;
-  background-position: center !important;
+  background-position: -20% -20% center !important;
   background-attachment: fixed !important;
 }
 
 /* Special theme for nature with image */
 .theme-nature {
-  background-image: url('/nature.jpg') !important;
+  background-image: url('/nature4.jpg') !important;
   background-size: cover !important;
   background-position: center !important;
   background-attachment: fixed !important;
+}
+
+/* Special theme for taylor swift with image */
+.theme-taylor {
+  background-image: url('/NEWTAYLOR.png') !important;
+  background-size: 120% contain !important;
+  background-position: center !important;
+  background-attachment: fixed !important;
+  background-repeat: no-repeat !important;
+  --background: oklch(9.693% 0.00001 271.152);
+  --foreground: oklch(0.95 0 0);
+  --card: oklch(35.583% 0.05466 163.581);
+  --card-foreground: oklch(0.95 0 0);
+  --popover: oklch(0.1 0 0);
+  --popover-foreground: oklch(0.95 0 0);
+  --primary: oklch(0.55 0.15 200);
+  --primary-foreground: oklch(0.95 0 0);
+  --secondary: oklch(0.55 0.15 200);
+  --secondary-foreground: oklch(0.1 0 0);
+  --muted: oklch(0.2 0 0);
+  --muted-foreground: oklch(0.7 0 0);
+  --accent: oklch(0.65 0.2 270);
+  --accent-foreground: oklch(0.1 0 0);
+  --destructive: oklch(0.6 0.2 25);
+  --destructive-foreground: oklch(0.95 0 0);
+  --border: oklch(0.25 0 0);
+  --input: oklch(0.2 0 0);
+  --ring: oklch(0.6 0.15 140 / 0.5);
+  --chart-1: oklch(0.65 0.15 140);
+  --chart-2: oklch(0.7 0.15 80);
+  --chart-3: oklch(0.65 0.2 250);
+  --chart-4: oklch(0.65 0.25 350);
+  --chart-5: oklch(0.6 0.25 280);
+  --sidebar: oklch(0.15 0 0);
+  --sidebar-foreground: oklch(0.95 0 0);
+  --sidebar-primary: oklch(0.6 0.15 140);
+  --sidebar-primary-foreground: oklch(0.1 0 0);
+  --sidebar-accent: oklch(0.2 0 0);
+  --sidebar-accent-foreground: oklch(0.95 0 0);
+  --sidebar-border: oklch(0.25 0 0);
+  --sidebar-ring: oklch(0.6 0.15 140 / 0.5);
 }
 
 /* Background theme classes */
