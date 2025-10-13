@@ -1,27 +1,26 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Calendar } from "@/components/ui/calendar"
-import { MapPin, Globe, Users, CalendarIcon, Clock } from "lucide-react"
-import { format } from "date-fns"
+import { MapPin, Globe, Users, Clock } from "lucide-react"
 
 interface CreateLessonModalProps {
   isOpen: boolean
   onClose: () => void
   onSubmit: (lesson: any) => void
   designer: string
-  courseId: string
+  courses: any[] // Array of courses for the instructor
+  courseId?: string // Optional - for when creating from a specific course page
 }
 
 export function CreateLessonModal({
@@ -29,6 +28,7 @@ export function CreateLessonModal({
   onClose,
   onSubmit,
   designer,
+  courses,
   courseId,
 }: CreateLessonModalProps) {
   const [id, setId] = useState("")
@@ -45,16 +45,24 @@ export function CreateLessonModal({
   const [status, setStatus] = useState<"draft" | "published">("draft")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [credits, setCredits] = useState<number | "">("")
+  const [selectedCourseId, setSelectedCourseId] = useState<string>(courseId || "")
   const [existingLessons, setExistingLessons] = useState<any[]>([])
   const [selectedPrerequisites, setSelectedPrerequisites] = useState<string[]>([])
+  const [courseCreditsInfo, setCourseCreditsInfo] = useState<{
+    totalUsed: number
+    remaining: number
+    maxCredits: number
+  }>({ totalUsed: 0, remaining: 30, maxCredits: 30 })
+  const [creditError, setCreditError] = useState<string>("")
   const [classrooms, setClassrooms] = useState<any[]>([])
-  const [selectedClassrooms, setSelectedClassrooms] = useState<string[]>([])
-  const [classroomAllocations, setClassroomAllocations] = useState<Record<string, {
-    date: Date | undefined
+  const [classroomAllocations, setClassroomAllocations] = useState<Array<{
+    id: string
+    classroomId: string
+    dayOfWeek: string
     startTime: string
     endTime: string
     duration: number
-  }>>({})
+  }>>([])
 
   const resetForm = () => {
     setId("")
@@ -71,8 +79,22 @@ export function CreateLessonModal({
     setAssignmentInput("")
     setStatus("draft")
     setCredits("")
-    setSelectedClassrooms([])
-    setClassroomAllocations({})
+    setSelectedCourseId(courseId || "")
+    setCreditError("")
+    setClassroomAllocations([])
+  }
+
+  // Calculate course credits info
+  const calculateCourseCredits = (courseId: string, lessons: any[]) => {
+    if (!courseId || courseId === "unassigned") {
+      setCourseCreditsInfo({ totalUsed: 0, remaining: 30, maxCredits: 30 })
+      return
+    }
+
+    const courseLessons = lessons.filter(lesson => lesson.courseId === courseId)
+    const totalUsed = courseLessons.reduce((sum, lesson) => sum + (lesson.credits || 0), 0)
+    const remaining = 30 - totalUsed
+    setCourseCreditsInfo({ totalUsed, remaining, maxCredits: 30 })
   }
 
   // Fetch existing lessons by the instructor when modal opens
@@ -84,10 +106,17 @@ export function CreateLessonModal({
           // Filter out lessons that would create circular dependencies
           // For now, just show all lessons - we'll add circular validation later
           setExistingLessons(lessons)
+          // Calculate credits for initially selected course
+          calculateCourseCredits(selectedCourseId, lessons)
         })
         .catch(console.error)
     }
   }, [isOpen, designer])
+
+  // Recalculate credits when course selection changes
+  useEffect(() => {
+    calculateCourseCredits(selectedCourseId, existingLessons)
+  }, [selectedCourseId, existingLessons])
 
   // Fetch available classrooms
   useEffect(() => {
@@ -106,6 +135,13 @@ export function CreateLessonModal({
     }
   }
 
+  const handleAddAssignment = () => {
+    if (assignmentInput.trim()) {
+      setAssignmentList((prev) => [...prev, assignmentInput.trim()])
+      setAssignmentInput("")
+    }
+  }
+
   const handlePrerequisiteToggle = (lessonId: string) => {
     setSelectedPrerequisites(prev =>
       prev.includes(lessonId)
@@ -114,87 +150,114 @@ export function CreateLessonModal({
     )
   }
 
-  const handleClassroomToggle = (classroomId: string) => {
-    setSelectedClassrooms(prev =>
-      prev.includes(classroomId)
-        ? prev.filter(id => id !== classroomId)
-        : [...prev, classroomId]
-    )
+  const handleCreditsChange = (value: string) => {
+    setCreditError("")
     
-    // Initialize allocation when selecting a classroom
-    if (!selectedClassrooms.includes(classroomId)) {
-      setClassroomAllocations(prev => ({
-        ...prev,
-        [classroomId]: {
-          date: undefined,
-          startTime: '',
-          endTime: '',
-          duration: 0
-        }
-      }))
-    } else {
-      // Remove allocation when deselecting
-      setClassroomAllocations(prev => {
-        const newAlloc = { ...prev }
-        delete newAlloc[classroomId]
-        return newAlloc
-      })
+    if (value === "") {
+      setCredits("")
+      return
     }
+
+    const num = Number(value)
+    if (isNaN(num) || num < 1) {
+      setCreditError("Credits must be a positive number")
+      return
+    }
+
+    if (selectedCourseId && selectedCourseId !== "unassigned") {
+      if (num > courseCreditsInfo.remaining) {
+        setCreditError(`You only have ${courseCreditsInfo.remaining} remaining credits available for this course.`)
+        setCredits(num) // Still set the value but show error
+        return
+      }
+    } else if (num > 30) {
+      setCreditError("Maximum credits per course is 30")
+      setCredits(num) // Still set the value but show error
+      return
+    }
+
+    setCredits(num)
   }
 
-  const updateClassroomAllocation = (classroomId: string, field: string, value: any) => {
-    setClassroomAllocations(prev => {
-      const current = prev[classroomId] || { date: undefined, startTime: '', endTime: '', duration: 0 }
-      const updated = { ...current, [field]: value }
+  const addClassroomAllocation = () => {
+    const newAllocation = {
+      id: `alloc-${Date.now()}`,
+      classroomId: "",
+      dayOfWeek: "",
+      startTime: "",
+      endTime: "",
+      duration: 0
+    }
+    setClassroomAllocations(prev => [...prev, newAllocation])
+  }
+
+  const removeClassroomAllocation = (allocationId: string) => {
+    setClassroomAllocations(prev => prev.filter(alloc => alloc.id !== allocationId))
+  }
+
+  const updateClassroomAllocation = (allocationId: string, field: string, value: any) => {
+    setClassroomAllocations(prev => prev.map(alloc => {
+      if (alloc.id !== allocationId) return alloc
+      
+      const updated = { ...alloc, [field]: value }
       
       // Auto-calculate duration when start/end times change
       if (field === 'startTime' || field === 'endTime') {
-        if (updated.startTime && updated.endTime && updated.date) {
-          const startDateTime = new Date(`${format(updated.date, 'yyyy-MM-dd')}T${updated.startTime}`)
-          const endDateTime = new Date(`${format(updated.date, 'yyyy-MM-dd')}T${updated.endTime}`)
+        if (updated.startTime && updated.endTime && updated.dayOfWeek) {
+          const startDateTime = new Date(`2024-01-01T${updated.startTime}`) // Use a dummy date for time calculation
+          const endDateTime = new Date(`2024-01-01T${updated.endTime}`)
           if (endDateTime > startDateTime) {
             updated.duration = Math.round((endDateTime.getTime() - startDateTime.getTime()) / (1000 * 60))
           }
         }
       }
       
-      return {
-        ...prev,
-        [classroomId]: updated
-      }
-    })
-  }
-
-  const handleAddAssignment = () => {
-    if (assignmentInput.trim()) {
-      setAssignmentList((prev) => [...prev, assignmentInput.trim()])
-      setAssignmentInput("")
-    }
+      return updated
+    }))
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    
+    // Validate credits
+    if (selectedCourseId && selectedCourseId !== "unassigned") {
+      const creditValue = credits === "" ? 0 : credits
+      if (creditValue > courseCreditsInfo.remaining) {
+        setCreditError(`You only have ${courseCreditsInfo.remaining} remaining credits available for this course.`)
+        return
+      }
+    }
+    
+    // Validate classroom allocations
+    for (const alloc of classroomAllocations) {
+      if (!alloc.classroomId || !alloc.dayOfWeek || !alloc.startTime || !alloc.endTime) {
+        alert(`Please complete all fields for each classroom allocation`)
+        return
+      }
+      const startDateTime = new Date(`2024-01-01T${alloc.startTime}`) // Use dummy date for validation
+      const endDateTime = new Date(`2024-01-01T${alloc.endTime}`)
+      if (startDateTime >= endDateTime) {
+        alert(`End time must be after start time for ${classrooms.find(c => c.id === alloc.classroomId)?.name}`)
+        return
+      }
+    }
+    
     setIsSubmitting(true)
     
-    // Prepare classroom allocations
-    const allocations = selectedClassrooms.map(classroomId => {
-      const alloc = classroomAllocations[classroomId]
-      if (!alloc?.date || !alloc?.startTime || !alloc?.endTime) {
-        throw new Error(`Incomplete allocation for classroom ${classroomId}`)
+    // Prepare classroom allocations for submission
+    const allocations = classroomAllocations.map(alloc => {
+      if (!alloc.classroomId || !alloc.dayOfWeek || !alloc.startTime || !alloc.endTime) {
+        throw new Error(`Incomplete allocation`)
       }
-      
-      const dateStr = format(alloc.date, 'yyyy-MM-dd')
-      const startTime = `${dateStr}T${alloc.startTime}`
-      const endTime = `${dateStr}T${alloc.endTime}`
       
       return {
-        lessonId: id,
-        classroomId,
-        startTime,
-        endTime,
+        classroomId: alloc.classroomId,
+        dayOfWeek: alloc.dayOfWeek,
+        startTime: alloc.startTime,
+        endTime: alloc.endTime,
         duration: alloc.duration
       }
-    }).filter(allocation => allocation.startTime && allocation.endTime)
+    })
     
     await onSubmit({
       id,
@@ -207,7 +270,7 @@ export function CreateLessonModal({
       designer,
       status,
       assignmentList,
-      courseId,
+      courseId: selectedCourseId === "unassigned" ? undefined : selectedCourseId || undefined,
       credits: credits === "" ? undefined : credits,
       classroomAllocations: allocations
     })
@@ -231,6 +294,45 @@ export function CreateLessonModal({
             onChange={(e) => setId(e.target.value)}
             required
           />
+
+          {/* Course Selection */}
+          <label className="block text-sm font-medium mb-1">Assign to Course</label>
+          <Select value={selectedCourseId} onValueChange={setSelectedCourseId}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Select a course (or leave unassigned)" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="unassigned">Unassigned</SelectItem>
+              {courses.map((course) => {
+                const courseLessons = existingLessons.filter(lesson => lesson.courseId === course.id)
+                const courseCreditsUsed = courseLessons.reduce((sum, lesson) => sum + (lesson.credits || 0), 0)
+                const isAtLimit = courseCreditsUsed >= 30
+                
+                return (
+                  <SelectItem 
+                    key={course.id} 
+                    value={course.id}
+                    disabled={isAtLimit}
+                  >
+                    <div className="flex items-center justify-between w-full">
+                      <span>{course.title}</span>
+                      <span className={`text-xs ml-2 ${isAtLimit ? 'text-red-500' : 'text-muted-foreground'}`}>
+                        ({courseCreditsUsed}/30 credits)
+                      </span>
+                    </div>
+                  </SelectItem>
+                )
+              })}
+            </SelectContent>
+          </Select>
+          
+          {selectedCourseId && selectedCourseId !== "unassigned" && courseCreditsInfo.remaining === 0 && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-md">
+              <p className="text-sm text-red-800">
+                You cannot assign anymore lessons to <strong>{courses.find(c => c.id === selectedCourseId)?.title}</strong> as you have reached the credits limit for the course.
+              </p>
+            </div>
+          )}
 
           {/* Lesson Title */}
           <label htmlFor="lesson-title" className="block text-sm font-medium mb-1">Lesson Title</label>
@@ -433,196 +535,264 @@ export function CreateLessonModal({
           </div>
 
           {/* Credits */}
-          <label htmlFor="lesson-credits" className="block text-sm font-medium mb-1">Credits (max 30)</label>
-          <Input
-            id="lesson-credits"
-            type="number"
-            min={1}
-            max={30}
-            value={credits === "" ? "" : credits}
-            onChange={e => {
-              const val = e.target.value;
-              // Allow empty string for clearing the field
-              if (val === "") {
-                setCredits("");
-              } else {
-                const num = Number(val);
-                // Only set if valid number and within range
-                if (!isNaN(num) && num <= 30 && num >= 1) {
-                  setCredits(num);
-                }
-              }
-            }}
-            required
-          />
+          <div className="space-y-2">
+            <label htmlFor="lesson-credits" className="block text-sm font-medium mb-1">
+              Credits {selectedCourseId && selectedCourseId !== "unassigned" ? `(Remaining: ${courseCreditsInfo.remaining} / ${courseCreditsInfo.maxCredits})` : "(max 30)"}
+            </label>
+            
+            {selectedCourseId && selectedCourseId !== "unassigned" && (
+              <div className="text-sm text-muted-foreground mb-2">
+                Current total credits used: {courseCreditsInfo.totalUsed} / {courseCreditsInfo.maxCredits}
+              </div>
+            )}
+            
+            <Input
+              id="lesson-credits"
+              type="number"
+              min={1}
+              max={selectedCourseId && selectedCourseId !== "unassigned" ? courseCreditsInfo.remaining : 30}
+              value={credits === "" ? "" : credits}
+              onChange={e => handleCreditsChange(e.target.value)}
+              required
+              className={creditError ? "border-red-500" : ""}
+            />
+            
+            {creditError && (
+              <p className="text-sm text-red-600">{creditError}</p>
+            )}
+          </div>
 
           {/* Classroom Allocation */}
-          <div className="space-y-3">
-            <label className="block text-sm font-medium">Allocate to Classrooms (Optional)</label>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <label className="block text-sm font-medium">Classroom Schedules</label>
+              <Button type="button" onClick={addClassroomAllocation} variant="outline" size="sm">
+                Add Schedule
+              </Button>
+            </div>
             <p className="text-sm text-muted-foreground">
-              Select classrooms where this lesson will be taught and set the schedule for each.
+              Add classroom schedules for this lesson. You can schedule the same classroom multiple times with different dates and times.
             </p>
 
             {classrooms.length === 0 ? (
               <p className="text-sm text-muted-foreground italic">
-                No classrooms available. Create classrooms first to allocate lessons.
+                No classrooms available. Create classrooms first before scheduling lessons.
               </p>
+            ) : classroomAllocations.length === 0 ? (
+              <div className="text-center py-8 border-2 border-dashed border-muted-foreground/25 rounded-lg">
+                <p className="text-sm text-muted-foreground mb-4">
+                  No schedules added yet. Click "Add Schedule" to get started.
+                </p>
+                <Button type="button" onClick={addClassroomAllocation} variant="outline">
+                  Add First Schedule
+                </Button>
+              </div>
             ) : (
-              <ScrollArea className="h-64 border rounded-md p-3">
-                <div className="space-y-3">
-                  {classrooms.map((classroom) => (
-                    <Card key={classroom.id} className="border">
-                      <CardContent className="p-4">
-                        <div className="flex items-start space-x-3">
-                          <Checkbox
-                            checked={selectedClassrooms.includes(classroom.id)}
-                            onCheckedChange={() => handleClassroomToggle(classroom.id)}
-                            className="mt-1"
-                          />
-                          <div className="flex-1 space-y-3">
-                            <div>
-                              <h4 className="font-medium">{classroom.name}</h4>
-                              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                {classroom.type === "Physical" ? (
-                                  <><MapPin className="w-3 h-3" /> {classroom.location}</>
-                                ) : (
-                                  <><Globe className="w-3 h-3" /> Online Classroom</>
-                                )}
-                                <><Users className="w-3 h-3" /> {classroom.capacity} capacity</>
-                              </div>
-                            </div>
+              <div className="space-y-3">
+                {classroomAllocations.map((allocation, index) => (
+                  <Card key={allocation.id} className="p-4">
+                    <div className="flex items-start justify-between mb-3">
+                      <h4 className="text-sm font-medium">Schedule #{index + 1}</h4>
+                      <Button
+                        type="button"
+                        onClick={() => removeClassroomAllocation(allocation.id)}
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive hover:text-destructive"
+                      >
+                        Remove
+                      </Button>
+                    </div>
 
-                            {selectedClassrooms.includes(classroom.id) && (
-                              <div className="space-y-3 p-3 bg-muted/50 rounded-md">
-                                {/* Date Picker */}
-                                <div className="space-y-1">
-                                  <Label className="text-xs font-medium">Date</Label>
-                                  <Popover>
-                                    <PopoverTrigger asChild>
-                                      <Button
-                                        variant="outline"
-                                        className="w-full justify-start text-left font-normal"
-                                      >
-                                        <CalendarIcon className="mr-2 h-4 w-4" />
-                                        {classroomAllocations[classroom.id]?.date ? (
-                                          format(classroomAllocations[classroom.id].date!, "PPP")
-                                        ) : (
-                                          <span>Pick a date</span>
-                                        )}
-                                      </Button>
-                                    </PopoverTrigger>
-                                    <PopoverContent className="w-auto p-0" align="start">
-                                      <Calendar
-                                        mode="single"
-                                        selected={classroomAllocations[classroom.id]?.date}
-                                        onSelect={(date) => updateClassroomAllocation(classroom.id, "date", date)}
-                                        disabled={(date) => date < new Date()}
-                                        initialFocus
-                                      />
-                                    </PopoverContent>
-                                  </Popover>
+                    <div className="space-y-4">
+                      {/* Classroom */}
+                      <div className="space-y-2">
+                        <Label className="text-sm font-medium">Classroom</Label>
+                        <Select
+                          value={allocation.classroomId}
+                          onValueChange={(value) => updateClassroomAllocation(allocation.id, 'classroomId', value)}
+                        >
+                          <SelectTrigger className="h-10">
+                            <SelectValue placeholder="Select classroom" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {classrooms.map((classroom) => (
+                              <SelectItem key={classroom.id} value={classroom.id}>
+                                <div className="flex flex-col">
+                                  <span className="font-medium">{classroom.name}</span>
+                                  <span className="text-xs text-muted-foreground">
+                                    {classroom.type === 'Physical' ? `Location: ${classroom.location}` : `Link: ${classroom.link}`}
+                                    {classroom.capacity && ` • Capacity: ${classroom.capacity}`}
+                                  </span>
                                 </div>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
 
-                                {/* Time Pickers */}
-                                <div className="grid grid-cols-2 gap-3">
-                                  <div className="space-y-1">
-                                    <Label className="text-xs font-medium">Start Time</Label>
-                                    <Select
-                                      value={classroomAllocations[classroom.id]?.startTime || ""}
-                                      onValueChange={(value) => updateClassroomAllocation(classroom.id, "startTime", value)}
-                                    >
-                                      <SelectTrigger>
-                                        <SelectValue placeholder="Start time" />
-                                      </SelectTrigger>
-                                      <SelectContent>
-                                        {Array.from({ length: 24 }, (_, i) => {
-                                          const hour = i.toString().padStart(2, '0')
-                                          return (
-                                            <SelectItem key={`${hour}:00`} value={`${hour}:00`}>
-                                              {hour}:00
-                                            </SelectItem>
-                                          )
-                                        })}
-                                        {Array.from({ length: 24 }, (_, i) => {
-                                          const hour = i.toString().padStart(2, '0')
-                                          return (
-                                            <SelectItem key={`${hour}:30`} value={`${hour}:30`}>
-                                              {hour}:30
-                                            </SelectItem>
-                                          )
-                                        })}
-                                      </SelectContent>
-                                    </Select>
-                                  </div>
-                                  <div className="space-y-1">
-                                    <Label className="text-xs font-medium">End Time</Label>
-                                    <Select
-                                      value={classroomAllocations[classroom.id]?.endTime || ""}
-                                      onValueChange={(value) => updateClassroomAllocation(classroom.id, "endTime", value)}
-                                    >
-                                      <SelectTrigger>
-                                        <SelectValue placeholder="End time" />
-                                      </SelectTrigger>
-                                      <SelectContent>
-                                        {Array.from({ length: 24 }, (_, i) => {
-                                          const hour = i.toString().padStart(2, '0')
-                                          return (
-                                            <SelectItem key={`${hour}:00`} value={`${hour}:00`}>
-                                              {hour}:00
-                                            </SelectItem>
-                                          )
-                                        })}
-                                        {Array.from({ length: 24 }, (_, i) => {
-                                          const hour = i.toString().padStart(2, '0')
-                                          return (
-                                            <SelectItem key={`${hour}:30`} value={`${hour}:30`}>
-                                              {hour}:30
-                                            </SelectItem>
-                                          )
-                                        })}
-                                      </SelectContent>
-                                    </Select>
+                      {/* Day of Week */}
+                      <div className="space-y-2">
+                        <Label className="text-sm font-medium">Day of Week</Label>
+                        <Select
+                          value={allocation.dayOfWeek}
+                          onValueChange={(value) => updateClassroomAllocation(allocation.id, 'dayOfWeek', value)}
+                        >
+                          <SelectTrigger className="h-10">
+                            <SelectValue placeholder="Select day" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Monday">Monday</SelectItem>
+                            <SelectItem value="Tuesday">Tuesday</SelectItem>
+                            <SelectItem value="Wednesday">Wednesday</SelectItem>
+                            <SelectItem value="Thursday">Thursday</SelectItem>
+                            <SelectItem value="Friday">Friday</SelectItem>
+                            <SelectItem value="Saturday">Saturday</SelectItem>
+                            <SelectItem value="Sunday">Sunday</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      {/* Time Row */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {/* Start Time */}
+                        <div className="space-y-2">
+                          <Label className="text-sm font-medium">Start Time</Label>
+                          <div className="relative">
+                            <Input
+                              type="text"
+                              placeholder="HH:MM"
+                              value={allocation.startTime}
+                              onChange={(e) => updateClassroomAllocation(allocation.id, 'startTime', e.target.value)}
+                              className="pr-12 h-10"
+                            />
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                                >
+                                  <Clock className="h-4 w-4" />
+                                </Button>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-auto p-0" align="start">
+                                <div className="p-3">
+                                  <div className="grid grid-cols-4 gap-2">
+                                    {Array.from({ length: 24 }, (_, i) => {
+                                      const hour = i.toString().padStart(2, '0')
+                                      return (
+                                        <Button
+                                          key={`${hour}:00`}
+                                          type="button"
+                                          variant="ghost"
+                                          size="sm"
+                                          className="h-8 w-12 text-xs"
+                                          onClick={() => updateClassroomAllocation(allocation.id, 'startTime', `${hour}:00`)}
+                                        >
+                                          {hour}:00
+                                        </Button>
+                                      )
+                                    })}
+                                    {Array.from({ length: 24 }, (_, i) => {
+                                      const hour = i.toString().padStart(2, '0')
+                                      return (
+                                        <Button
+                                          key={`${hour}:30`}
+                                          type="button"
+                                          variant="ghost"
+                                          size="sm"
+                                          className="h-8 w-12 text-xs"
+                                          onClick={() => updateClassroomAllocation(allocation.id, 'startTime', `${hour}:30`)}
+                                        >
+                                          {hour}:30
+                                        </Button>
+                                      )
+                                    })}
                                   </div>
                                 </div>
-
-                                {/* Duration Display */}
-                                {classroomAllocations[classroom.id]?.duration > 0 && (
-                                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                    <Clock className="w-3 h-3" />
-                                    Duration: {Math.floor(classroomAllocations[classroom.id].duration / 60)}h {classroomAllocations[classroom.id].duration % 60}m
-                                  </div>
-                                )}
-                              </div>
-                            )}
+                              </PopoverContent>
+                            </Popover>
                           </div>
                         </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              </ScrollArea>
-            )}
 
-            {selectedClassrooms.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-sm font-medium">Selected Classrooms: {selectedClassrooms.length}</p>
-                <div className="flex flex-wrap gap-2">
-                  {selectedClassrooms.map((classroomId) => {
-                    const classroom = classrooms.find(c => c.id === classroomId)
-                    return (
-                      <Badge key={classroomId} variant="secondary" className="flex items-center gap-1">
-                        {classroom ? classroom.name : classroomId}
-                        <button
-                          type="button"
-                          className="ml-1 text-xs hover:text-destructive"
-                          onClick={() => handleClassroomToggle(classroomId)}
-                        >
-                          ×
-                        </button>
-                      </Badge>
-                    )
-                  })}
-                </div>
+                        {/* End Time */}
+                        <div className="space-y-2">
+                          <Label className="text-sm font-medium">End Time</Label>
+                          <div className="relative">
+                            <Input
+                              type="text"
+                              placeholder="HH:MM"
+                              value={allocation.endTime}
+                              onChange={(e) => updateClassroomAllocation(allocation.id, 'endTime', e.target.value)}
+                              className="pr-12 h-10"
+                            />
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                                >
+                                  <Clock className="h-4 w-4" />
+                                </Button>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-auto p-0" align="start">
+                                <div className="p-3">
+                                  <div className="grid grid-cols-4 gap-2">
+                                    {Array.from({ length: 24 }, (_, i) => {
+                                      const hour = i.toString().padStart(2, '0')
+                                      return (
+                                        <Button
+                                          key={`${hour}:00`}
+                                          type="button"
+                                          variant="ghost"
+                                          size="sm"
+                                          className="h-8 w-12 text-xs"
+                                          onClick={() => updateClassroomAllocation(allocation.id, 'endTime', `${hour}:00`)}
+                                        >
+                                          {hour}:00
+                                        </Button>
+                                      )
+                                    })}
+                                    {Array.from({ length: 24 }, (_, i) => {
+                                      const hour = i.toString().padStart(2, '0')
+                                      return (
+                                        <Button
+                                          key={`${hour}:30`}
+                                          type="button"
+                                          variant="ghost"
+                                          size="sm"
+                                          className="h-8 w-12 text-xs"
+                                          onClick={() => updateClassroomAllocation(allocation.id, 'endTime', `${hour}:30`)}
+                                        >
+                                          {hour}:30
+                                        </Button>
+                                      )
+                                    })}
+                                  </div>
+                                </div>
+                              </PopoverContent>
+                            </Popover>
+                          </div>
+                        </div>
+                      </div>
+
+                      {allocation.dayOfWeek && (
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground bg-muted/50 rounded-md p-3">
+                          <Clock className="h-4 w-4" />
+                          <span>Every {allocation.dayOfWeek} • Duration: {Math.floor(allocation.duration / 60)}h {allocation.duration % 60}m</span>
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+                ))}
+
+                <Button type="button" onClick={addClassroomAllocation} variant="outline" className="w-full">
+                  Add Another Schedule
+                </Button>
               </div>
             )}
           </div>

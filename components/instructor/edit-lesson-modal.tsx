@@ -97,6 +97,11 @@ export function EditLessonModal({
     }
   }, [isOpen, designer, lesson?.id])
 
+  // Recalculate credits when course selection changes
+  useEffect(() => {
+    calculateCourseCredits(selectedCourseId, existingLessons, lesson?.id)
+  }, [selectedCourseId, existingLessons, lesson?.id])
+
   // Fetch classrooms when modal opens
   useEffect(() => {
     if (isOpen) {
@@ -354,8 +359,8 @@ export function EditLessonModal({
             <SelectContent>
               <SelectItem value="unassigned">Unassigned</SelectItem>
               {courses.map((course) => {
-                const courseLessons = existingLessons.filter(lesson => lesson.courseId === course.id && lesson.id !== lesson?.id)
-                const courseCreditsUsed = courseLessons.reduce((sum, lesson) => sum + (lesson.credits || 0), 0)
+                const courseLessons = existingLessons.filter(lessonItem => lessonItem.courseId === course.id)
+                const courseCreditsUsed = courseLessons.reduce((sum, lessonItem) => sum + (lessonItem.credits || 0), 0)
                 const isAtLimit = courseCreditsUsed >= 30
                 
                 return (
