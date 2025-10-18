@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import { BookOpen, User, Settings, LogOut, GraduationCap, MapPin, FileText } from "lucide-react"
+import { BookOpen, User, Settings, LogOut, GraduationCap, MapPin, FileText, UsersRound, BarChart3 } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { useRouter } from "next/navigation"
 
@@ -15,6 +15,8 @@ const sidebarItems = [
   { id: "my-courses", label: "My Courses", icon: BookOpen },
   { id: "my-lessons", label: "My Lessons", icon: FileText },
   { id: "my-classrooms", label: "My Classrooms", icon: MapPin },
+  { id: "student", label: "Student", icon: UsersRound },
+  { id: "report", label: "Report", icon: BarChart3 },
   { id: "profile", label: "Profile", icon: User },
   { id: "settings", label: "Settings", icon: Settings },
 ]
@@ -36,6 +38,12 @@ export function StudentSidebar({ activeTab, onTabChange }: StudentSidebarProps) 
         break
       case "my-classrooms":
         router.push("/student/classroom")
+        break
+      case "student":
+        // Student page not implemented yet
+        break
+      case "report":
+        // Report page not implemented yet
         break
       case "profile":
         // Profile page not implemented yet
