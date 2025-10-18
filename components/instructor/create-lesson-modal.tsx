@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useAuth } from "@/lib/auth-context"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -31,6 +32,7 @@ export function CreateLessonModal({
   courses,
   courseId,
 }: CreateLessonModalProps) {
+  const { user, instructors } = useAuth()
   const [id, setId] = useState("")
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
@@ -47,6 +49,7 @@ export function CreateLessonModal({
   const [credits, setCredits] = useState<number | "">("")
   const [selectedCourseId, setSelectedCourseId] = useState<string>(courseId || "")
   const [existingLessons, setExistingLessons] = useState<any[]>([])
+  const [selectedDesigner, setSelectedDesigner] = useState<string>(designer || user?.email || "")
   const [selectedPrerequisites, setSelectedPrerequisites] = useState<string[]>([])
   const [courseCreditsInfo, setCourseCreditsInfo] = useState<{
     totalUsed: number
@@ -99,8 +102,9 @@ export function CreateLessonModal({
 
   // Fetch existing lessons by the instructor when modal opens
   useEffect(() => {
-    if (isOpen && designer) {
-      fetch(`/api/lessons?designer=${encodeURIComponent(designer)}`)
+    const activeDesigner = selectedDesigner || designer
+    if (isOpen && activeDesigner) {
+      fetch(`/api/lessons?designer=${encodeURIComponent(activeDesigner)}`)
         .then(res => res.json())
         .then(lessons => {
           // Filter out lessons that would create circular dependencies
@@ -111,7 +115,7 @@ export function CreateLessonModal({
         })
         .catch(console.error)
     }
-  }, [isOpen, designer])
+  }, [isOpen, designer, selectedDesigner])
 
   // Recalculate credits when course selection changes
   useEffect(() => {
@@ -303,7 +307,7 @@ export function CreateLessonModal({
       readingList,
       estimatedEffortPerWeek: Number(estimatedEffortPerWeek),
       prerequisites: selectedPrerequisites,
-      designer,
+      designer: selectedDesigner || designer,
       status,
       assignmentList,
       courseId: selectedCourseId === "unassigned" ? undefined : selectedCourseId || undefined,
@@ -541,9 +545,24 @@ export function CreateLessonModal({
             ))}
           </div>
 
-          {/* Designer (readonly) */}
+          {/* Designer (selectable) */}
           <label htmlFor="lesson-designer" className="block text-sm font-medium mb-1">Designer</label>
-          <Input id="lesson-designer" value={designer} readOnly className="bg-muted" />
+          {instructors && instructors.length > 0 ? (
+            <Select value={selectedDesigner} onValueChange={setSelectedDesigner}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Select lesson designer" />
+              </SelectTrigger>
+              <SelectContent>
+                {instructors.map((inst: any) => (
+                  <SelectItem key={inst.id || inst.email} value={inst.email}>
+                    {inst.title ? `${inst.title} ` : ''}{inst.firstName} {inst.lastName} {inst.email ? `(${inst.email})` : ''}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <Input id="lesson-designer" value={designer} readOnly className="bg-muted" />
+          )}
 
           {/* Status */}
           <label className="block text-sm font-medium mb-1">Status</label>
