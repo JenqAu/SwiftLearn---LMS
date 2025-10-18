@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import { BookOpen, LogOut, GraduationCap, Users, FileText, Settings } from "lucide-react"
+import { BookOpen, LogOut, GraduationCap, Users, FileText, Settings, UsersRound, BarChart3 } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { useRouter } from "next/navigation"
 
@@ -15,6 +15,8 @@ const sidebarItems = [
   { id: "my-courses", label: "My Courses", icon: BookOpen },
   { id: "my-lessons", label: "My Lessons", icon: FileText },
   { id: "my-classrooms", label: "My Classrooms", icon: Users },
+  { id: "student", label: "Student", icon: UsersRound },
+  { id: "report", label: "Report", icon: BarChart3 },
   { id: "settings", label: "Settings", icon: Settings }
 ]
 
