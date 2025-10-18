@@ -67,9 +67,12 @@ function StudentLessonsContent() {
       // Get lesson details
       const lessonsRes = await fetch(`/api/lessons?ids=${lessonIds.join(',')}`)
       const lessonsData = await lessonsRes.json()
+      
+      // Filter to only show published lessons
+      const publishedLessons = lessonsData.filter((lesson: any) => lesson.status === "published")
 
       // Get course information for each lesson
-      const courseIds = [...new Set(lessonsData.map((lesson: any) => lesson.courseId))]
+      const courseIds = [...new Set(publishedLessons.map((lesson: any) => lesson.courseId))]
       const coursesRes = await fetch(`/api/courses?ids=${courseIds.join(',')}`)
       const coursesData = await coursesRes.json()
 
@@ -80,7 +83,7 @@ function StudentLessonsContent() {
       }, {})
 
       // Combine lesson data with enrollment data and course info
-      const enrichedLessons = lessonsData.map((lesson: any) => {
+      const enrichedLessons = publishedLessons.map((lesson: any) => {
         const enrollment = enrollments.find((e: any) => e.lessonId === lesson.id)
         const course = courseMap[lesson.courseId]
 

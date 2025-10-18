@@ -33,6 +33,7 @@ interface Lesson {
   courseId: string
   designer: string
   estimatedEffortPerWeek: number
+  allocations?: any[] // Add allocations field
 }
 
 function StudentClassroomDetailContent() {
@@ -97,6 +98,9 @@ function StudentClassroomDetailContent() {
       // Get lesson details for allocated lessons
       const lessonsRes = await fetch(`/api/lessons?ids=${allocatedLessonIds.join(',')}`)
       const lessonsData = await lessonsRes.json()
+      
+      // Filter to only show published lessons
+      const publishedLessons = lessonsData.filter((lesson: any) => lesson.status === "published")
 
       // Fetch classroom details
       const classroomRes = await fetch(`/api/classrooms`)
@@ -117,8 +121,8 @@ function StudentClassroomDetailContent() {
 
       setClassroom(classroomWithAllocations)
 
-      // Set lessons with allocation information
-      const lessonsWithAllocations = lessonsData.map((lesson: any) => ({
+      // Set lessons with allocation information (only published lessons)
+      const lessonsWithAllocations = publishedLessons.map((lesson: any) => ({
         ...lesson,
         allocations: classroomAllocations.filter((alloc: any) => alloc.lessonId === lesson.id)
       }))

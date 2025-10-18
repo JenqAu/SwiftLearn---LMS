@@ -198,6 +198,28 @@ export function MyLessons() {
           }
           return lesson
         }))
+
+        // Update course totalCredit if the lesson belongs to a course
+        if (updatedLesson.courseId) {
+          try {
+            // Fetch all lessons for the course to calculate total credits
+            const courseLessonsRes = await fetch(`/api/lessons?courseId=${updatedLesson.courseId}`)
+            if (courseLessonsRes.ok) {
+              const courseLessons = await courseLessonsRes.json()
+              const totalCredit = courseLessons.reduce((sum: number, lesson: any) => sum + (lesson.credits || 0), 0)
+              
+              // Update the course's totalCredit
+              await fetch(`/api/instructor-courses?id=${updatedLesson.courseId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ totalCredit }),
+              })
+            }
+          } catch (error) {
+            console.error("Error updating course totalCredit:", error)
+          }
+        }
+
         setIsEditModalOpen(false)
         setEditingLesson(null)
       } else {
@@ -215,6 +237,10 @@ export function MyLessons() {
   const confirmDeleteLesson = async () => {
     if (!deletingLessonId) return
 
+    // Get the courseId before deleting
+    const lessonToDelete = lessons.find(l => l.id === deletingLessonId)
+    const courseId = lessonToDelete?.courseId
+
     try {
       const res = await fetch(`/api/lessons?id=${deletingLessonId}`, {
         method: "DELETE",
@@ -222,6 +248,27 @@ export function MyLessons() {
 
       if (res.ok) {
         setLessons(prev => prev.filter(lesson => lesson.id !== deletingLessonId))
+
+        // Update course totalCredit if the lesson belonged to a course
+        if (courseId) {
+          try {
+            // Fetch all remaining lessons for the course to calculate total credits
+            const courseLessonsRes = await fetch(`/api/lessons?courseId=${courseId}`)
+            if (courseLessonsRes.ok) {
+              const courseLessons = await courseLessonsRes.json()
+              const totalCredit = courseLessons.reduce((sum: number, lesson: any) => sum + (lesson.credits || 0), 0)
+              
+              // Update the course's totalCredit
+              await fetch(`/api/instructor-courses?id=${courseId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ totalCredit }),
+              })
+            }
+          } catch (error) {
+            console.error("Error updating course totalCredit after deletion:", error)
+          }
+        }
       } else {
         console.error("Failed to delete lesson")
       }

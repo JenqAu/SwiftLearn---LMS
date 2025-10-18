@@ -19,9 +19,9 @@ const LessonSchema = new mongoose.Schema({
   credits: { 
     type: Number, 
     required: true, 
-    min: 1, 
+    min: 0, 
     max: 30 
-  }, // Credits for the lesson (1-30)
+  }, // Credits for the lesson (0-30, 0 for placeholders)
 }, { timestamps: true })
 
 export default mongoose.models.Lesson || mongoose.model("Lesson", LessonSchema)

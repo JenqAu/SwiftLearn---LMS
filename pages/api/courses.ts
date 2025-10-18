@@ -9,6 +9,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     try {
       const { studentId, ids } = req.query
       let query: any = {}
+      
       if (studentId) {
         query.studentsEnrolled = studentId
       }
