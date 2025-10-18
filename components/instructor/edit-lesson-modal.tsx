@@ -269,15 +269,6 @@ export function EditLessonModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     
-    // Validate credits
-    if (selectedCourseId && selectedCourseId !== "unassigned") {
-      const creditValue = credits === "" ? 0 : credits
-      if (creditValue > courseCreditsInfo.remaining) {
-        setCreditError(`You only have ${courseCreditsInfo.remaining} remaining credits available for this course.`)
-        return
-      }
-    }
-    
     // Validate classroom allocations
     for (const alloc of classroomAllocations) {
       if (!alloc.classroomId || !alloc.dayOfWeek || !alloc.startTime || !alloc.endTime) {
@@ -340,7 +331,7 @@ export function EditLessonModal({
       designer,
       status,
       assignmentList,
-      courseId: selectedCourseId === "unassigned" ? undefined : selectedCourseId || undefined,
+      courseId: lesson?.courseId, // Preserve the original courseId
       credits: credits === "" ? undefined : credits,
       classroomAllocations: classroomAllocations.map(alloc => {
         if (!alloc.classroomId || !alloc.dayOfWeek || !alloc.startTime || !alloc.endTime) {
@@ -385,45 +376,6 @@ export function EditLessonModal({
             onChange={(e) => setTitle(e.target.value)}
             required
           />
-
-          {/* Course Selection */}
-          <label className="block text-sm font-medium mb-1">Assign to Course</label>
-          <Select value={selectedCourseId} onValueChange={setSelectedCourseId}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Select a course (or leave unassigned)" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="unassigned">Unassigned</SelectItem>
-              {courses.map((course) => {
-                const courseLessons = existingLessons.filter(lessonItem => lessonItem.courseId === course.id)
-                const courseCreditsUsed = courseLessons.reduce((sum, lessonItem) => sum + (lessonItem.credits || 0), 0)
-                const isAtLimit = courseCreditsUsed >= 30
-                
-                return (
-                  <SelectItem 
-                    key={course.id} 
-                    value={course.id}
-                    disabled={isAtLimit}
-                  >
-                    <div className="flex items-center justify-between w-full">
-                      <span>{course.title}</span>
-                      <span className={`text-xs ml-2 ${isAtLimit ? 'text-red-500' : 'text-muted-foreground'}`}>
-                        ({courseCreditsUsed}/30 credits)
-                      </span>
-                    </div>
-                  </SelectItem>
-                )
-              })}
-            </SelectContent>
-          </Select>
-          
-          {selectedCourseId && selectedCourseId !== "unassigned" && courseCreditsInfo.remaining === 0 && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-md">
-              <p className="text-sm text-red-800">
-                You cannot assign anymore lessons to <strong>{courses.find(c => c.id === selectedCourseId)?.title}</strong> as you have reached the credits limit for the course.
-              </p>
-            </div>
-          )}
 
           {/* Lesson Description */}
           <label htmlFor="lesson-description" className="block text-sm font-medium mb-1">Lesson Description</label>
