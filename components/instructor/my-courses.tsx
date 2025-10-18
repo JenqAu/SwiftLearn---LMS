@@ -9,6 +9,15 @@ import { Plus, Pencil, Trash2 } from "lucide-react"
 import { CreateCourseModal } from "./create-course-modal"
 import { useAuth } from "@/lib/auth-context"
 import { Users, Clock, Award, Info, User, BookOpen } from "lucide-react"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 export function MyCourses() {
   const { user, instructors } = useAuth()
@@ -16,6 +25,8 @@ export function MyCourses() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [editingCourse, setEditingCourse] = useState<any | null>(null)
+  const [blockDialogOpen, setBlockDialogOpen] = useState(false)
+  const [blockedCourseInfo, setBlockedCourseInfo] = useState<{ title: string; studentCount: number } | null>(null)
 
   // Helper function to get instructor name from ID
   const getInstructorName = (instructorId: string) => {
@@ -184,7 +195,16 @@ export function MyCourses() {
     }
   }
 
-  const handleDeleteCourse = async (courseId: string) => {
+  const handleDeleteCourse = async (courseId: string, courseTitle: string, studentsEnrolled: any[]) => {
+    // Check if there are enrolled students
+    const enrolledCount = studentsEnrolled?.length || 0
+    if (enrolledCount > 0) {
+      setBlockedCourseInfo({ title: courseTitle, studentCount: enrolledCount })
+      setBlockDialogOpen(true)
+      return
+    }
+
+    // Proceed with deletion if no students enrolled
     if (!window.confirm("Are you sure you want to delete this course?")) return
     const res = await fetch(`/api/instructor-courses`, {
       method: "DELETE",
@@ -277,7 +297,7 @@ export function MyCourses() {
                       variant="ghost"
                       onClick={e => {
                         e.preventDefault()
-                        handleDeleteCourse(course.id)
+                        handleDeleteCourse(course.id, course.title, course.studentsEnrolled)
                       }}
                       title="Delete"
                     >
@@ -322,6 +342,30 @@ export function MyCourses() {
           initialValues={editingCourse}
         />
       )}
+
+      {/* Cannot Delete Course Dialog */}
+      <AlertDialog open={blockDialogOpen} onOpenChange={setBlockDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cannot Delete Course</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2">
+                <div>
+                  You cannot delete <strong>{blockedCourseInfo?.title}</strong> because there {blockedCourseInfo?.studentCount === 1 ? 'is' : 'are'} still <strong>{blockedCourseInfo?.studentCount} student{blockedCourseInfo?.studentCount === 1 ? '' : 's'}</strong> enrolled.
+                </div>
+                <div>
+                  Please ensure all students have unenrolled before deleting the course.
+                </div>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => setBlockDialogOpen(false)}>
+              OK
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
