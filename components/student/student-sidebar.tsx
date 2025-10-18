@@ -40,7 +40,7 @@ export function StudentSidebar({ activeTab, onTabChange }: StudentSidebarProps) 
         router.push("/student/classroom")
         break
       case "student":
-        // Student page not implemented yet
+        router.push("/student/student")
         break
       case "report":
         // Report page not implemented yet
