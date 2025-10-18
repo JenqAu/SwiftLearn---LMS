@@ -11,6 +11,16 @@ import { useAuth } from "@/lib/auth-context"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { ThemeToggle } from "@/components/theme-toggle"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 function StudentDashboardContent() {
   const [activeTab, setActiveTab] = useState("my-courses")
@@ -18,6 +28,8 @@ function StudentDashboardContent() {
   const { user } = useAuth()
   const [courses, setCourses] = useState<any[]>([])
   const [unenrolling, setUnenrolling] = useState<string | null>(null)
+  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false)
+  const [courseToUnenroll, setCourseToUnenroll] = useState<{ id: string; title: string } | null>(null)
 
   useEffect(() => {
     if (user?.id) {
@@ -27,17 +39,23 @@ function StudentDashboardContent() {
     }
   }, [user?.id])
 
-  const handleUnenroll = async (courseId: string, e: React.MouseEvent) => {
+  const handleUnenrollClick = (courseId: string, courseTitle: string, e: React.MouseEvent) => {
     e.preventDefault() // Prevent navigation
     e.stopPropagation()
-    if (!user?.id) return
-    setUnenrolling(courseId)
+    setCourseToUnenroll({ id: courseId, title: courseTitle })
+    setConfirmDialogOpen(true)
+  }
+
+  const handleConfirmUnenroll = async () => {
+    if (!user?.id || !courseToUnenroll) return
+    setUnenrolling(courseToUnenroll.id)
+    setConfirmDialogOpen(false)
     try {
       const res = await fetch('/api/enroll-course', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          courseId,
+          courseId: courseToUnenroll.id,
           studentId: user.id,
           action: 'unenroll',
         }),
@@ -49,14 +67,20 @@ function StudentDashboardContent() {
           .then(setCourses)
         // Also refresh enrolledCourses in context
         if (enrollInCourses) {
-          await enrollInCourses(enrolledCourses.map(c => c.id).filter(id => id !== courseId))
+          await enrollInCourses(enrolledCourses.map(c => c.id).filter(id => id !== courseToUnenroll.id))
         }
       }
     } catch (error) {
       console.error('Failed to unenroll', error)
     } finally {
       setUnenrolling(null)
+      setCourseToUnenroll(null)
     }
+  }
+
+  const handleCancelUnenroll = () => {
+    setConfirmDialogOpen(false)
+    setCourseToUnenroll(null)
   }
 
   return (
@@ -122,7 +146,7 @@ function StudentDashboardContent() {
                           <Button
                             variant="destructive"
                             size="sm"
-                            onClick={(e) => handleUnenroll(course.id, e)}
+                            onClick={(e) => handleUnenrollClick(course.id, course.title, e)}
                             disabled={unenrolling === course.id}
                             className="flex items-center gap-1"
                           >
@@ -147,6 +171,31 @@ function StudentDashboardContent() {
           </Card>
         </div>
       </div>
+
+      {/* Unenrollment Confirmation Dialog */}
+      <AlertDialog open={confirmDialogOpen} onOpenChange={setConfirmDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure you want to unenroll?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2">
+                <div>If you continue, you will be removed from <strong>{courseToUnenroll?.title}</strong>.</div>
+                <div>All your progress, submissions, and saved data for this course will be permanently lost.</div>
+                <div className="font-semibold text-destructive">This action cannot be undone.</div>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={handleCancelUnenroll}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmUnenroll}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Confirm Unenrollment
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
