@@ -1,78 +1,93 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { StudentSidebar } from "@/components/student/student-sidebar"
 import { useAuth } from "@/lib/auth-context"
-import { MapPin, Calendar, Users, Clock } from "lucide-react"
-import { ThemeToggle } from "@/components/theme-toggle"
-
+import { MapPin, Users, BookOpen, Globe, Monitor } from "lucide-react"
+import Link from "next/link"
 
 interface Classroom {
   id: string
   name: string
-  type: "online" | "physical"
+  type: "Physical" | "Online"
   location?: string
-  supervisor: string
-  duration: number
-  startDate: string
-  endDate: string
-  status: "active" | "inactive" | "completed"
-  maxCapacity: number
-  description?: string
-  allocatedLessons: string[]
+  link?: string
   enrolledStudents: string[]
-  enrolledStudentsCount?: number // Add this field for calculated count
-  enrolledLessonsCount?: number // Add this to track student's enrolled lessons in this classroom
+  allocatedLessons: string[]
+  supervisor: string
+  capacity: number
+  description?: string
+  allocations?: any[] // New field for classroom allocations
+}
+
+interface Lesson {
+  id: string
+  title: string
+  description: string
+  courseId: string
+  allocatedClassrooms?: string[]
 }
 
 function StudentClassroomContent() {
   const { user } = useAuth()
-  const router = useRouter()
   const [activeTab, setActiveTab] = useState("my-classrooms")
   const [classrooms, setClassrooms] = useState<Classroom[]>([])
+  const [lessons, setLessons] = useState<Record<string, Lesson[]>>({})
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     if (user?.id) {
-      fetchClassrooms()
+      fetchStudentClassrooms()
     }
   }, [user?.id])
 
-  const fetchClassrooms = async () => {
+  const fetchStudentClassrooms = async () => {
     try {
       setLoading(true)
-      // First, get all lessons the student is enrolled in
+
+      // First, get student's enrolled lessons
       const enrolledLessonsRes = await fetch(`/api/student-lesson-enrollments?studentId=${user?.id}`)
       const enrolledLessonsData = await enrolledLessonsRes.json()
 
       if (!enrolledLessonsData || enrolledLessonsData.length === 0) {
-        setClassrooms([])
         setLoading(false)
         return
       }
 
-      // Extract lesson IDs
-      const lessonIds = enrolledLessonsData.map((enrollment: any) => enrollment.lessonId)
+      // Extract lesson IDs the student is enrolled in
+      const enrolledLessonIds = enrolledLessonsData.map((enrollment: any) => enrollment.lessonId)
 
-      // Get lesson details to find allocated classrooms
-      const lessonsRes = await fetch(`/api/lessons?ids=${lessonIds.join(',')}`)
+      // Get lesson details for enrolled lessons
+      const lessonsRes = await fetch(`/api/lessons?ids=${enrolledLessonIds.join(',')}`)
       const lessonsData = await lessonsRes.json()
 
-      // Collect all unique classroom IDs from allocated lessons
-      const classroomIds = new Set<string>()
-      lessonsData.forEach((lesson: any) => {
-        if (lesson.allocatedClassrooms && Array.isArray(lesson.allocatedClassrooms)) {
-          lesson.allocatedClassrooms.forEach((classroomId: string) => {
-            classroomIds.add(classroomId)
-          })
+      // For each enrolled lesson, get classroom allocations
+      const classroomAllocationsPromises = enrolledLessonIds.map((lessonId: string) =>
+        fetch(`/api/lesson-classroom?lessonId=${lessonId}`).then(res => res.json())
+      )
+
+      const classroomAllocationsArrays = await Promise.all(classroomAllocationsPromises)
+      const allAllocations = classroomAllocationsArrays.flat()
+
+      // Group allocations by classroom
+      const classroomMap: Record<string, any[]> = {}
+      allAllocations.forEach((allocation: any) => {
+        const classroomId = allocation.classroomId
+        if (!classroomMap[classroomId]) {
+          classroomMap[classroomId] = []
         }
+        classroomMap[classroomId].push({
+          ...allocation,
+          lesson: lessonsData.find((l: any) => l.id === allocation.lessonId)
+        })
       })
 
-      if (classroomIds.size === 0) {
-        setClassrooms([])
+      // Get unique classroom IDs
+      const classroomIds = Object.keys(classroomMap)
+      if (classroomIds.length === 0) {
         setLoading(false)
         return
       }
@@ -81,55 +96,59 @@ function StudentClassroomContent() {
       const classroomsRes = await fetch('/api/classrooms')
       const allClassrooms = await classroomsRes.json()
 
-      // Filter classrooms that the student is allocated to and add enrolled lesson count
-      const studentClassrooms = allClassrooms
-        .filter((classroom: Classroom) => classroomIds.has(classroom.id))
-        .map((classroom: Classroom) => {
-          // Count how many of the student's enrolled lessons are allocated to this classroom
-          const enrolledLessonsInClassroom = lessonsData.filter((lesson: any) =>
-            lesson.allocatedClassrooms && lesson.allocatedClassrooms.includes(classroom.id)
-          ).length
+      // Filter classrooms that have the student's enrolled lessons
+      const studentClassrooms = allClassrooms.filter((classroom: Classroom) =>
+        classroomIds.includes(classroom.id)
+      )
 
-          return {
-            ...classroom,
-            enrolledLessonsCount: enrolledLessonsInClassroom
-          }
-        })
-        // Only show classrooms with at least one enrolled lesson
-  .filter((classroom: Classroom) => (classroom.enrolledLessonsCount ?? 0) > 0)
+      // Add allocation details to classrooms
+      const classroomsWithAllocations = studentClassrooms.map(classroom => ({
+        ...classroom,
+        allocations: classroomMap[classroom.id] || []
+      }))
 
-      setClassrooms(studentClassrooms)
+      setClassrooms(classroomsWithAllocations)
+      setLessons(classroomMap)
+
     } catch (error) {
-      console.error('Failed to fetch classrooms:', error)
-      setClassrooms([])
+      console.error('Failed to fetch student classrooms:', error)
     } finally {
       setLoading(false)
     }
   }
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "active":
-        return "bg-green-100 text-green-800 border-green-200"
-      case "inactive":
-        return "bg-yellow-100 text-yellow-800 border-yellow-200"
-      case "completed":
-        return "bg-gray-100 text-gray-800 border-gray-200"
-      default:
-        return "bg-gray-100 text-gray-800 border-gray-200"
+  const getClassroomCoursesDisplay = (classroom: Classroom) => {
+    const allocations = classroom.allocations || []
+    if (allocations.length === 0) {
+      return "No lessons scheduled"
     }
-  }
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
+    // Get unique lesson titles
+    const lessonTitles = new Set<string>()
+    allocations.forEach(allocation => {
+      if (allocation.lesson?.title) {
+        lessonTitles.add(allocation.lesson.title)
+      }
     })
+
+    const lessonCount = lessonTitles.size
+    return `${lessonCount} lesson${lessonCount !== 1 ? 's' : ''} scheduled`
   }
 
-  const handleClassroomClick = (classroomId: string) => {
-    router.push(`/student/classroom/${classroomId}`)
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-background to-muted flex">
+        <StudentSidebar activeTab={activeTab} onTabChange={setActiveTab} />
+        <div className="flex-1">
+          <div className="container mx-auto px-4 py-8">
+            <div className="text-center py-16">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+              <p className="text-muted-foreground">Loading your classrooms...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -138,97 +157,113 @@ function StudentClassroomContent() {
 
       <div className="flex-1">
         <div className="container mx-auto px-4 py-8">
-          {/* Header */}
-          <div className="mb-8 flex items-center justify-between">
+          <div className="flex justify-between items-center mb-8">
             <div>
-              <h1 className="font-heading text-4xl font-bold text-foreground mb-2">
-                My Classrooms
-              </h1>
-              <p className="text-lg text-muted-foreground">
-                Classrooms allocated to your enrolled lessons
-              </p>
+              <h1 className="text-3xl font-bold text-foreground">My Classrooms</h1>
+              <p className="text-muted-foreground">Access your enrolled classroom sessions</p>
             </div>
-
-            {/* Toggle aligned right */}
-            <ThemeToggle />
           </div>
 
-
-          {loading ? (
-            <div className="text-center py-16">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-muted-foreground">Loading your classrooms...</p>
-            </div>
-          ) : classrooms.length === 0 ? (
-            <div className="text-center py-16">
-              <MapPin className="w-16 h-16 mx-auto mb-4 text-muted-foreground" />
-              <h3 className="text-xl font-semibold mb-2">No Classrooms Allocated</h3>
-              <p className="text-muted-foreground">
-                You don't have any classrooms allocated to your enrolled lessons yet.
-                <br />
-                Instructors will allocate lessons to classrooms, and you'll see them here.
-              </p>
-            </div>
+          {classrooms.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center py-12">
+                <BookOpen className="w-12 h-12 text-muted-foreground mb-4" />
+                <h3 className="text-lg font-semibold mb-2">No classrooms yet</h3>
+                <p className="text-muted-foreground text-center mb-4">
+                  You don't have any enrolled lessons allocated to classrooms yet.
+                </p>
+              </CardContent>
+            </Card>
           ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {classrooms.map((classroom) => (
-                <Card
-                  key={classroom.id}
-                  className="hover:shadow-lg transition-shadow cursor-pointer"
-                  onClick={() => handleClassroomClick(classroom.id)}
-                >
+                <Card key={classroom.id} className="hover:shadow-lg transition-shadow">
                   <CardHeader>
-                    <div className="flex items-start justify-between">
+                    <div className="flex justify-between items-start">
                       <div className="flex-1">
-                        <CardTitle className="text-xl mb-2">{classroom.name}</CardTitle>
-                        <div className="flex items-center gap-2 mb-2">
-                          <Badge className={getStatusColor(classroom.status)}>
-                            {classroom.status}
-                          </Badge>
-                          <Badge variant="outline">
-                            {classroom.type}
-                          </Badge>
-                        </div>
+                        <CardTitle className="text-lg">{classroom.name}</CardTitle>
+                        <CardDescription className="text-sm">
+                          {getClassroomCoursesDisplay(classroom)}
+                        </CardDescription>
                       </div>
+                    </div>
+                    <div className="flex gap-2 flex-wrap">
+                      <Badge variant="outline">
+                        {classroom.type}
+                      </Badge>
                     </div>
                   </CardHeader>
-                  <CardContent className="space-y-3">
-                    {classroom.location && (
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <MapPin className="w-4 h-4" />
-                        <span>{classroom.location}</span>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-3 text-sm">
+                      {/* Location/Type Info */}
+                      {classroom.type === "Physical" && classroom.location && (
+                        <div className="flex items-center gap-2">
+                          <MapPin className="w-4 h-4 text-muted-foreground" />
+                          <span>{classroom.location}</span>
+                        </div>
+                      )}
+                      {classroom.type === "Online" && (
+                        <div className="flex items-center gap-2">
+                          <Globe className="w-4 h-4 text-muted-foreground" />
+                          <span>Online Classroom</span>
+                        </div>
+                      )}
+
+                      {/* Supervisor and Capacity */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div className="flex items-center gap-2">
+                          <Users className="w-4 h-4 text-muted-foreground" />
+                          <span className="truncate">Supervisor: {classroom.supervisor}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Users className="w-4 h-4 text-muted-foreground" />
+                          <span>{classroom.enrolledStudents.length}/{classroom.capacity} students</span>
+                        </div>
                       </div>
-                    )}
 
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Users className="w-4 h-4" />
-                      <span>Supervisor: {classroom.supervisor}</span>
+                      {/* Scheduled Lessons */}
+                      {classroom.allocations && classroom.allocations.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="text-sm font-medium text-foreground">Scheduled Sessions:</div>
+                          <div className="space-y-1 max-h-20 overflow-y-auto">
+                            {classroom.allocations.slice(0, 3).map((allocation: any, index: number) => {
+                              const startTime = new Date(allocation.startTime)
+                              const endTime = new Date(allocation.endTime)
+                              const dayOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][startTime.getDay()]
+                              
+                              return (
+                                <div key={index} className="text-xs bg-muted/50 rounded px-2 py-1">
+                                  <div className="font-medium">{allocation.lesson?.title || 'Unknown Lesson'}</div>
+                                  <div className="text-muted-foreground">
+                                    {dayOfWeek} • {startTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} - {endTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                                  </div>
+                                </div>
+                              )
+                            })}
+                            {classroom.allocations.length > 3 && (
+                              <div className="text-xs text-muted-foreground">
+                                +{classroom.allocations.length - 3} more sessions
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
-
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Calendar className="w-4 h-4" />
-                      <span>{formatDate(classroom.startDate)} - {formatDate(classroom.endDate)}</span>
-                    </div>
-
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Clock className="w-4 h-4" />
-                      <span>{classroom.duration} weeks</span>
-                    </div>
-
-                    <div className="pt-2 border-t">
-                      <div className="text-sm text-muted-foreground">
-                        {classroom.enrolledLessonsCount || 0} lesson{(classroom.enrolledLessonsCount || 0) !== 1 ? 's' : ''} allocated
-                      </div>
-                      <div className="text-sm text-muted-foreground">
-                        {classroom.enrolledStudentsCount || classroom.enrolledStudents.length}/{classroom.maxCapacity} students enrolled
-                      </div>
-                    </div>
-
                     {classroom.description && (
-                      <div className="pt-2 border-t">
-                        <p className="text-sm text-muted-foreground">{classroom.description}</p>
-                      </div>
+                      <p className="text-sm text-muted-foreground border-t pt-2">
+                        {classroom.description}
+                      </p>
                     )}
+
+                    {/* View Details Button */}
+                    <div className="pt-3 border-t">
+                      <Button asChild className="w-full">
+                        <Link href={`/student/classroom/${classroom.id}`}>
+                          <BookOpen className="w-4 h-4 mr-2" />
+                          View Classroom
+                        </Link>
+                      </Button>
+                    </div>
                   </CardContent>
                 </Card>
               ))}

@@ -84,5 +84,5 @@
     "type": "git",
     "url": "https://git.infotech.monash.edu/fit2101/fit2101-s2-2025/group-repo/MA_Thursday5pm_Team4.git"
   },
-  "type": "commonjs"
+  "type": "module"
 }

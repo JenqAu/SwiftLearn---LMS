@@ -22,7 +22,6 @@ const LessonSchema = new mongoose.Schema({
     min: 1, 
     max: 30 
   }, // Credits for the lesson (1-30)
-  allocatedClassrooms: [{ type: String }], // Array of classroom IDs where this lesson is allocated
 }, { timestamps: true })
 
 export default mongoose.models.Lesson || mongoose.model("Lesson", LessonSchema)

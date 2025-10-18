@@ -16,11 +16,11 @@ interface EditClassroomModalProps {
   classroom: {
     id: string
     name: string
-    type: "online" | "physical"
+    type: "Online" | "Physical"
     location?: string
+    link?: string
     supervisor: string
-    duration: 2 | 3 | 4
-    maxCapacity: number
+    capacity: number
     description?: string
   } | null
 }
@@ -33,11 +33,11 @@ export function EditClassroomModal({
 }: EditClassroomModalProps) {
   const [formData, setFormData] = useState({
     name: "",
-    type: "online" as "online" | "physical",
+    type: "Online" as "Online" | "Physical",
     location: "",
+    link: "",
     supervisor: "",
-    duration: 2 as 2 | 3 | 4,
-    maxCapacity: 30,
+    capacity: 30 as number | string,
     description: "",
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -47,11 +47,11 @@ export function EditClassroomModal({
     if (classroom) {
       setFormData({
         name: classroom.name || "",
-        type: classroom.type || "online",
+        type: classroom.type || "Online",
         location: classroom.location || "",
+        link: classroom.link || "",
         supervisor: classroom.supervisor || "",
-        duration: classroom.duration || 2,
-        maxCapacity: classroom.maxCapacity || 30,
+        capacity: classroom.capacity || 30,
         description: classroom.description || "",
       })
     }
@@ -66,8 +66,12 @@ export function EditClassroomModal({
       alert("Supervisor name is required")
       return false
     }
-    if (formData.type === "physical" && !formData.location.trim()) {
+    if (formData.type === "Physical" && !formData.location.trim()) {
       alert("Location is required for physical classrooms")
+      return false
+    }
+    if (formData.type === "Online" && !formData.link.trim()) {
+      alert("Link is required for online classrooms")
       return false
     }
     return true
@@ -80,7 +84,12 @@ export function EditClassroomModal({
 
     setIsSubmitting(true)
     try {
-      await onSubmit(formData)
+      // Convert empty capacity to 0
+      const submitData = {
+        ...formData,
+        capacity: formData.capacity === "" ? 0 : Number(formData.capacity)
+      }
+      await onSubmit(submitData)
       onClose()
     } catch (error) {
       console.error('Failed to update classroom:', error)
@@ -92,11 +101,11 @@ export function EditClassroomModal({
   const resetForm = () => {
     setFormData({
       name: "",
-      type: "online",
+      type: "Online",
       location: "",
+      link: "",
       supervisor: "",
-      duration: 2,
-      maxCapacity: 30,
+      capacity: 30,
       description: "",
     })
   }
@@ -128,23 +137,25 @@ export function EditClassroomModal({
               value={formData.type}
               onValueChange={(value) => setFormData(prev => ({ 
                 ...prev, 
-                type: value as "online" | "physical",
-                location: value === "online" ? "" : prev.location
+                type: value as "Online" | "Physical",
+                location: value === "Online" ? "" : prev.location,
+                link: value === "Physical" ? "" : prev.link,
+                capacity: value === "Online" ? 100 : 30
               }))}
             >
               <div className="flex items-center space-x-2">
-                <RadioGroupItem value="online" id="online" />
+                <RadioGroupItem value="Online" id="online" />
                 <Label htmlFor="online">Online</Label>
               </div>
               <div className="flex items-center space-x-2">
-                <RadioGroupItem value="physical" id="physical" />
+                <RadioGroupItem value="Physical" id="physical" />
                 <Label htmlFor="physical">Physical</Label>
               </div>
             </RadioGroup>
           </div>
 
           {/* Location (conditional) */}
-          {formData.type === "physical" && (
+          {formData.type === "Physical" && (
             <div className="space-y-2">
               <Label htmlFor="location">Location *</Label>
               <Input
@@ -152,6 +163,20 @@ export function EditClassroomModal({
                 value={formData.location}
                 onChange={(e) => setFormData(prev => ({ ...prev, location: e.target.value }))}
                 placeholder="e.g., Level 1 Room 4"
+                required
+              />
+            </div>
+          )}
+
+          {/* Link (conditional) */}
+          {formData.type === "Online" && (
+            <div className="space-y-2">
+              <Label htmlFor="link">Meeting Link *</Label>
+              <Input
+                id="link"
+                value={formData.link}
+                onChange={(e) => setFormData(prev => ({ ...prev, link: e.target.value }))}
+                placeholder="e.g., https://zoom.us/j/123456789"
                 required
               />
             </div>
@@ -169,32 +194,20 @@ export function EditClassroomModal({
             />
           </div>
 
-          {/* Duration */}
+          {/* Capacity */}
           <div className="space-y-2">
-            <Label htmlFor="duration">Duration *</Label>
-            <Select value={formData.duration.toString()} onValueChange={(value) => setFormData(prev => ({ ...prev, duration: parseInt(value) as 2 | 3 | 4 }))}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select duration" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="2">2 weeks</SelectItem>
-                <SelectItem value="3">3 weeks</SelectItem>
-                <SelectItem value="4">4 weeks</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Max Capacity */}
-          <div className="space-y-2">
-            <Label htmlFor="maxCapacity">Maximum Capacity</Label>
+            <Label htmlFor="capacity">Capacity</Label>
             <Input
-              id="maxCapacity"
+              id="capacity"
               type="number"
-              min="1"
-              max="100"
-              value={formData.maxCapacity}
-              onChange={(e) => setFormData(prev => ({ ...prev, maxCapacity: parseInt(e.target.value) || 30 }))}
+              min="0"
+              max="200"
+              value={formData.capacity}
+              onChange={(e) => setFormData(prev => ({ ...prev, capacity: e.target.value === "" ? "" : parseInt(e.target.value) || 0 }))}
             />
+            <p className="text-sm text-muted-foreground">
+              Default: {formData.type === "Physical" ? "30" : "100"} students
+            </p>
           </div>
 
           {/* Description */}

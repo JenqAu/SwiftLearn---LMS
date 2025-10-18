@@ -15,8 +15,10 @@ export default function InstructorCourseDetailPage() {
   const router = useRouter()
   const { user } = useAuth()
   const [course, setCourse] = useState<any>(null)
+  const [courses, setCourses] = useState<any[]>([])
   const [lessons, setLessons] = useState<any[]>([])
   const [classrooms, setClassrooms] = useState<any[]>([])
+  const [lessonClassroomAllocations, setLessonClassroomAllocations] = useState<any[]>([])
   const [isCreateLessonModalOpen, setIsCreateLessonModalOpen] = useState(false)
   const [dataLoaded, setDataLoaded] = useState(false)
 
@@ -25,16 +27,15 @@ export default function InstructorCourseDetailPage() {
   useEffect(() => {
     let lessonsFetched = false
     let classroomsFetched = false
+    let allocationsFetched = false
 
     // Fetch all courses for this instructor and find the one with the matching ID
     fetch(`/api/instructor-courses`)
       .then((res) => res.json())
       .then((data) => {
-        const found = Array.isArray(data)
-          ? data.find((c: any) => c.id === courseId)
-          : data?.id === courseId
-            ? data
-            : null
+        const coursesArray = Array.isArray(data) ? data : [data]
+        setCourses(coursesArray)
+        const found = coursesArray.find((c: any) => c.id === courseId)
         setCourse(found)
       })
     
@@ -45,13 +46,13 @@ export default function InstructorCourseDetailPage() {
         console.log(`Fetched ${data.length} lessons for course ${courseId}:`, data)
         setLessons(data)
         lessonsFetched = true
-        if (classroomsFetched) setDataLoaded(true)
+        if (classroomsFetched && allocationsFetched) setDataLoaded(true)
       })
       .catch((error) => {
         console.error(`Error fetching lessons for course ${courseId}:`, error)
         setLessons([])
         lessonsFetched = true
-        if (classroomsFetched) setDataLoaded(true)
+        if (classroomsFetched && allocationsFetched) setDataLoaded(true)
       })
     
     // Fetch all classrooms
@@ -60,7 +61,22 @@ export default function InstructorCourseDetailPage() {
       .then((data) => {
         setClassrooms(data)
         classroomsFetched = true
-        if (lessonsFetched) setDataLoaded(true)
+        if (lessonsFetched && allocationsFetched) setDataLoaded(true)
+      })
+
+    // Fetch lesson classroom allocations
+    fetch('/api/lesson-classroom')
+      .then((res) => res.json())
+      .then((data) => {
+        setLessonClassroomAllocations(data)
+        allocationsFetched = true
+        if (lessonsFetched && classroomsFetched) setDataLoaded(true)
+      })
+      .catch((error) => {
+        console.error('Error fetching lesson classroom allocations:', error)
+        setLessonClassroomAllocations([])
+        allocationsFetched = true
+        if (lessonsFetched && classroomsFetched) setDataLoaded(true)
       })
   }, [courseId])
 
@@ -81,17 +97,39 @@ export default function InstructorCourseDetailPage() {
     if (res.ok) {
       const newLesson = await res.json()
       setLessons((prev) => [...prev, newLesson])
+      
+      // Refresh classroom allocations to include the new lesson's allocations
+      fetch('/api/lesson-classroom')
+        .then((res) => res.json())
+        .then((data) => {
+          setLessonClassroomAllocations(data)
+        })
+        .catch((error) => {
+          console.error('Error refreshing lesson classroom allocations:', error)
+        })
     }
     setIsCreateLessonModalOpen(false)
   }
 
   const totalLessonCredits = lessons.reduce((sum, lesson) => sum + (lesson.credits || 0), 0)
 
-  const getAllocatedClassrooms = (lesson: any) => {
-    if (!lesson.allocatedClassrooms || lesson.allocatedClassrooms.length === 0) {
-      return []
-    }
-    return classrooms.filter((classroom) => lesson.allocatedClassrooms.includes(classroom.id))
+  const getLessonAllocations = (lesson: any) => {
+    return lessonClassroomAllocations.filter((allocation: any) => allocation.lessonId === lesson.id)
+  }
+
+  const formatTime = (dateString: string) => {
+    const date = new Date(dateString)
+    return date.toLocaleTimeString('en-US', { 
+      hour: '2-digit', 
+      minute: '2-digit', 
+      hour12: false 
+    })
+  }
+
+  const getDayOfWeek = (dateString: string) => {
+    const date = new Date(dateString)
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+    return days[date.getDay()]
   }
 
   if (!course) return <div className="p-8">Loading...</div>
@@ -286,32 +324,55 @@ export default function InstructorCourseDetailPage() {
                       )
                     }
                     
-                    const allocatedClassrooms = getAllocatedClassrooms(lesson)
-                    return allocatedClassrooms.length > 0 ? (
+                    const lessonAllocations = getLessonAllocations(lesson)
+                    return lessonAllocations.length > 0 ? (
                       <div className="text-sm mt-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
-                        <div className="flex items-center gap-2 mb-2">
+                        <div className="flex items-center gap-2 mb-3">
                           <MapPin className="w-4 h-4 text-blue-600" />
-                          <span className="font-semibold text-blue-800">Allocated Classrooms:</span>
+                          <span className="font-semibold text-blue-800">Classroom Schedules:</span>
                         </div>
-                        <div className="space-y-1">
-                          {allocatedClassrooms.map((classroom) => (
-                            <div key={classroom.id} className="flex items-center justify-between text-xs">
-                              <span className="font-medium text-blue-700">{classroom.name}</span>
-                              <div className="flex items-center gap-2">
-                                <Badge 
-                                  className={
-                                    classroom.status === "active"
-                                      ? "bg-green-100 text-green-800"
-                                      : classroom.status === "inactive"
-                                      ? "bg-yellow-100 text-yellow-800"
-                                      : "bg-gray-100 text-gray-800"
-                                  }
-                                >
-                                  {classroom.status}
-                                </Badge>
-                                <span className="text-blue-600">
-                                  {classroom.type === "online" ? "🌐" : "🏫"} {classroom.location || "Online"}
+                        <div className="space-y-2">
+                          {lessonAllocations.map((allocation: any, index: number) => (
+                            <div key={`${allocation.lessonId}-${allocation.classroomId}-${allocation.startTime}`} 
+                                 className="bg-white rounded-md p-3 border border-blue-100">
+                              <div className="flex items-start justify-between mb-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium text-blue-700">{allocation.classroom?.name || 'Unknown Classroom'}</span>
+                                  <Badge 
+                                    className={
+                                      allocation.classroom?.type === "Physical"
+                                        ? "bg-green-100 text-green-800"
+                                        : "bg-blue-100 text-blue-800"
+                                    }
+                                  >
+                                    {allocation.classroom?.type === "Physical" ? "🏫" : "🌐"} {allocation.classroom?.type || "Online"}
+                                  </Badge>
+                                </div>
+                                <span className="text-xs text-muted-foreground">
+                                  Schedule #{index + 1}
                                 </span>
+                              </div>
+                              
+                              <div className="space-y-1 text-xs">
+                                <div className="flex items-center gap-2">
+                                  <Clock className="w-3 h-3 text-blue-500" />
+                                  <span className="font-medium text-blue-600">
+                                    Every {getDayOfWeek(allocation.startTime)}
+                                  </span>
+                                  <span className="text-blue-500">
+                                    {formatTime(allocation.startTime)} - {formatTime(allocation.endTime)}
+                                  </span>
+                                </div>
+                                
+                                <div className="flex items-center gap-4 text-muted-foreground">
+                                  <span>Duration: {Math.floor(allocation.duration / 60)}h {allocation.duration % 60}m</span>
+                                  {allocation.classroom?.location && (
+                                    <span>Location: {allocation.classroom.location}</span>
+                                  )}
+                                  {allocation.classroom?.capacity && (
+                                    <span>Capacity: {allocation.classroom.capacity}</span>
+                                  )}
+                                </div>
                               </div>
                             </div>
                           ))}
@@ -338,6 +399,7 @@ export default function InstructorCourseDetailPage() {
         onClose={() => setIsCreateLessonModalOpen(false)}
         onSubmit={handleCreateLesson}
         designer={(user?.firstName && user?.lastName) ? `${user.firstName} ${user.lastName}` : "Designer"}
+        courses={courses}
         courseId={courseId}
       />
     </div>

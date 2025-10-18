@@ -48,7 +48,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const res = await fetch("/api/users?role=instructor")
         if (res.ok) {
           const data = await res.json()
-          setInstructors(data)
+          // Remove duplicates based on ID to prevent React key warnings
+          const uniqueInstructors = data.filter((instructor: User, index: number, self: User[]) => 
+            index === self.findIndex((i) => i.id === instructor.id)
+          )
+          setInstructors(uniqueInstructors)
         } else {
           // Fallback mock instructors for demo
           setInstructors([
@@ -94,14 +98,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             email: "michael.chen@swiftlearn.edu",
             firstName: "Michael",
             lastName: "Chen",
-            title: "Prof",
+              title: "Prof",
             role: "instructor"
           },
           {
             id: "instructor-3",
             email: "emma.davis@swiftlearn.edu",
             firstName: "Emma",
-              lastName: "Davis",
+            lastName: "Davis",
             title: "Dr",
             role: "instructor"
           }

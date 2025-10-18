@@ -7,8 +7,9 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { useAuth } from "@/lib/auth-context"
-import { BookOpen, FileText, Clock, Award, X, ArrowLeft, Users, Layers, CheckCircle } from "lucide-react"
+import { BookOpen, FileText, Clock, Award, X, ArrowLeft, Users, Layers, CheckCircle, MapPin, Globe, Calendar } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { LessonTimeslotSelector } from "@/components/student/lesson-timeslot-selector"
 
 export default function StudentCoursePage() {
   const params = useParams()
@@ -20,6 +21,10 @@ export default function StudentCoursePage() {
   const [isLoading, setIsLoading] = useState(false)
   const [isEnrolledInCourse, setIsEnrolledInCourse] = useState(false)
   const [unenrollingLesson, setUnenrollingLesson] = useState<string | null>(null)
+  const [enrollmentError, setEnrollmentError] = useState<string | null>(null)
+  const [completingLesson, setCompletingLesson] = useState<string | null>(null)
+  const [timeslotSelectorOpen, setTimeslotSelectorOpen] = useState(false)
+  const [selectedLessonForTimeslot, setSelectedLessonForTimeslot] = useState<{id: string, title: string} | null>(null)
   const courseId = params?.courseId as string
 
   useEffect(() => {
@@ -41,33 +46,44 @@ export default function StudentCoursePage() {
     }
   }, [courseId, user?.id])
 
-  const handleLessonToggle = (lessonId: string) => {
-    setSelectedLessons(prev =>
-      prev.includes(lessonId) ? prev.filter(id => id !== lessonId) : [...prev, lessonId]
-    )
+  const handleLessonToggle = (lessonId: string, lessonTitle: string) => {
+    // Only allow one lesson selection at a time
+    setSelectedLessons([lessonId])
+    setSelectedLessonForTimeslot({ id: lessonId, title: lessonTitle })
+    setTimeslotSelectorOpen(true)
   }
 
-  const handleEnrollInLessons = async () => {
-    if (selectedLessons.length === 0) return
-    setIsLoading(true)
-    await fetch("/api/student-lesson-enrollments", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        studentId: user?.id,
-        lessonIds: selectedLessons,
-        courseId,
-      }),
-    })
+  const handleTimeslotEnrolled = () => {
+    // Refresh enrolled lessons after successful timeslot enrollment
     fetch(`/api/student-lesson-enrollments?studentId=${user?.id}&courseId=${courseId}`)
       .then(res => res.json())
       .then(setEnrolledLessons)
     setSelectedLessons([])
-    setIsLoading(false)
+    setTimeslotSelectorOpen(false)
+    setSelectedLessonForTimeslot(null)
   }
 
   const isEnrolledInLesson = (lessonId: string) =>
     enrolledLessons.some((enrollment: any) => enrollment.lessonId === lessonId)
+
+  const isLessonCompleted = (lessonId: string) =>
+    enrolledLessons.some((enrollment: any) => enrollment.lessonId === lessonId && enrollment.progress === 100)
+
+  const getLessonName = (lessonId: string) => {
+    const lesson = lessons.find(l => l.id === lessonId)
+    return lesson ? lesson.title : `Lesson ${lessonId}`
+  }
+
+  const getPrerequisiteStatus = (lesson: any) => {
+    if (!lesson.prerequisites || lesson.prerequisites.length === 0) {
+      return { isMet: true, unmetPrerequisites: [] }
+    }
+    const unmetPrerequisites = lesson.prerequisites.filter((prereqId: string) => !isLessonCompleted(prereqId))
+    return {
+      isMet: unmetPrerequisites.length === 0,
+      unmetPrerequisites: lesson.prerequisites.filter((prereqId: string) => !isLessonCompleted(prereqId))
+    }
+  }
 
   const handleUnenrollLesson = async (lessonId: string, e: React.MouseEvent) => {
     e.stopPropagation()
@@ -93,6 +109,32 @@ export default function StudentCoursePage() {
       console.error('Failed to unenroll', error)
     } finally {
       setUnenrollingLesson(null)
+    }
+  }
+
+  const handleCompleteLesson = async (lessonId: string) => {
+    if (!user?.id) return
+    setCompletingLesson(lessonId)
+    try {
+      const res = await fetch('/api/complete-lesson', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          studentId: user?.id,
+          lessonId,
+          courseId,
+        }),
+      })
+      if (res.ok) {
+        // Refresh enrolled lessons
+        fetch(`/api/student-lesson-enrollments?studentId=${user?.id}&courseId=${courseId}`)
+          .then(res => res.json())
+          .then(setEnrolledLessons)
+      }
+    } catch (error) {
+      console.error('Failed to complete lesson', error)
+    } finally {
+      setCompletingLesson(null)
     }
   }
 
@@ -179,34 +221,15 @@ export default function StudentCoursePage() {
                 ({lessons.length} total)
               </span>
             </h2>
-            {selectedLessons.length > 0 && (
-              <div className="text-sm text-muted-foreground">
-                {selectedLessons.length} lesson{selectedLessons.length !== 1 ? 's' : ''} selected
-              </div>
-            )}
           </div>
-
-          {selectedLessons.length > 0 && (
-            <div className="mb-6 p-4 bg-primary/5 rounded-lg border border-primary/20">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-semibold text-primary">Ready to Enroll</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Enroll in {selectedLessons.length} lesson{selectedLessons.length !== 1 ? 's' : ''} to start learning
-                  </p>
-                </div>
-                <Button onClick={handleEnrollInLessons} disabled={isLoading} size="lg">
-                  {isLoading ? "Enrolling..." : `Enroll in ${selectedLessons.length} Lesson${selectedLessons.length !== 1 ? 's' : ''}`}
-                </Button>
-              </div>
-            </div>
-          )}
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {lessons.map((lesson) => {
               const isEnrolled = isEnrolledInLesson(lesson.id)
               const isSelected = selectedLessons.includes(lesson.id)
               const enrollment = enrolledLessons.find((e: any) => e.lessonId === lesson.id)
+              const prerequisiteStatus = getPrerequisiteStatus(lesson)
+              const canEnroll = !isEnrolled && prerequisiteStatus.isMet
               return (
                 <Card
                   key={lesson.id}
@@ -215,9 +238,11 @@ export default function StudentCoursePage() {
                       ? "ring-2 ring-green-500 bg-green-50"
                       : isSelected
                       ? "ring-2 ring-primary bg-primary/5"
-                      : "hover:ring-1 hover:ring-border"
+                      : canEnroll
+                      ? "hover:ring-1 hover:ring-border"
+                      : "opacity-60 cursor-not-allowed"
                   }`}
-                  onClick={() => isEnrolledInCourse && !isEnrolled && handleLessonToggle(lesson.id)}
+                  onClick={() => isEnrolledInCourse && canEnroll && handleLessonToggle(lesson.id, lesson.title)}
                 >
                   <CardHeader>
                     <div className="flex items-start justify-between">
@@ -251,6 +276,31 @@ export default function StudentCoursePage() {
                         {lesson.credits} Credits
                       </Badge>
                     </div>
+                    {/* Show classroom information if enrolled with timeslot */}
+                    {isEnrolled && enrollment && enrollment.classroomId && enrollment.startTime && enrollment.endTime && (
+                      <div className="mt-2 flex items-center gap-2 text-sm text-blue-700">
+                        <MapPin className="w-4 h-4" />
+                        <span className="font-medium">
+                          {enrollment.classroomDetails?.type === "Online"
+                            ? (enrollment.classroomDetails?.link || "Online Classroom")
+                            : (enrollment.classroomDetails?.location || "Physical Classroom")
+                          }
+                        </span>
+                        <span className="text-muted-foreground">
+                          Every {new Date(enrollment.startTime).toLocaleDateString('en-US', { weekday: 'long' })} at{' '}
+                          {new Date(enrollment.startTime).toLocaleTimeString('en-US', {
+                            hour: 'numeric',
+                            minute: '2-digit',
+                            hour12: true
+                          })} - {' '}
+                          {new Date(enrollment.endTime).toLocaleTimeString('en-US', {
+                            hour: 'numeric',
+                            minute: '2-digit',
+                            hour12: true
+                          })}
+                        </span>
+                      </div>
+                    )}
                   </CardHeader>
                   <CardContent>
                     <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
@@ -277,6 +327,44 @@ export default function StudentCoursePage() {
                           <span>{enrollment.progress || 0}%</span>
                         </div>
                         <Progress value={enrollment.progress || 0} className="h-2" />
+
+                        {enrollment.progress === 100 ? (
+                          <div className="flex items-center gap-2 mt-2 text-green-600 text-sm">
+                            <CheckCircle className="w-4 h-4" />
+                            Completed
+                          </div>
+                        ) : (
+                          <Button
+                            size="sm"
+                            className="mt-2 w-full"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleCompleteLesson(lesson.id)
+                            }}
+                            disabled={completingLesson === lesson.id}
+                          >
+                            {completingLesson === lesson.id ? "Marking Complete..." : "Mark as Done"}
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                    {!prerequisiteStatus.isMet && !isEnrolled && (
+                      <div className="mb-3 p-2 bg-yellow-50 border border-yellow-200 rounded-md">
+                        <div className="flex items-center gap-2 text-yellow-800 text-sm">
+                          <Clock className="w-4 h-4" />
+                          <span>Prerequisites required</span>
+                        </div>
+                        <div className="text-xs text-yellow-700 mt-1">
+                          Complete the following lesson{prerequisiteStatus.unmetPrerequisites.length !== 1 ? 's' : ''} first:
+                        </div>
+                        <div className="text-xs text-yellow-700 mt-1 space-y-1">
+                          {prerequisiteStatus.unmetPrerequisites.map((prereqId: string) => (
+                            <div key={prereqId} className="flex items-center gap-1">
+                              <span>•</span>
+                              <span>{getLessonName(prereqId)}</span>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     )}
                     <div className="text-xs text-muted-foreground">
@@ -320,6 +408,22 @@ export default function StudentCoursePage() {
             </Card>
           )}
         </>
+      )}
+
+      {/* Timeslot Selector */}
+      {selectedLessonForTimeslot && (
+        <LessonTimeslotSelector
+          isOpen={timeslotSelectorOpen}
+          onClose={() => {
+            setTimeslotSelectorOpen(false)
+            setSelectedLessonForTimeslot(null)
+            setSelectedLessons([])
+          }}
+          lessonId={selectedLessonForTimeslot.id}
+          lessonTitle={selectedLessonForTimeslot.title}
+          courseId={courseId}
+          onEnrolled={handleTimeslotEnrolled}
+        />
       )}
     </div>
   )

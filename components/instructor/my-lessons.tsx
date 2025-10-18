@@ -14,14 +14,18 @@ interface Lesson {
   id: string
   title: string
   description: string
+  objective?: string
   courseId: string
   courseTitle?: string
   status: "draft" | "published"
   credits: number
   estimatedEffortPerWeek: number
   designer: string
-  allocatedClassrooms: string[]
+  allocatedClassrooms: number
   createdAt: string
+  prerequisites?: string[]
+  readingList?: string[]
+  assignmentList?: string[]
 }
 
 export function MyLessons() {
@@ -72,19 +76,37 @@ export function MyLessons() {
           return acc
         }, {})
 
-        // Enrich lessons with course information
+        // For each lesson, get the classroom allocation count
+        const allocationPromises = lessonsData.map((lesson: any) =>
+          fetch(`/api/lesson-classroom?lessonId=${lesson.id}`).then(res => res.json())
+        )
+        
+        const allocationArrays = await Promise.all(allocationPromises)
+        
+        // Create allocation count map
+        const allocationCountMap: Record<string, number> = {}
+        allocationArrays.forEach((allocations: any[], index: number) => {
+          const lessonId = lessonsData[index].id
+          allocationCountMap[lessonId] = allocations.length
+        })
+
+        // Enrich lessons with course information and allocation counts
         const enrichedLessons = lessonsData.map((lesson: any) => ({
           id: lesson.id,
           title: lesson.title,
           description: lesson.description,
+          objective: lesson.objective,
           courseId: lesson.courseId,
           courseTitle: lesson.courseId ? courseMap[lesson.courseId]?.title || "Unknown Course" : "Unassigned",
           status: lesson.status,
           credits: lesson.credits,
           estimatedEffortPerWeek: lesson.estimatedEffortPerWeek,
           designer: lesson.designer,
-          allocatedClassrooms: lesson.allocatedClassrooms || [],
-          createdAt: lesson.createdAt || new Date().toISOString()
+          allocatedClassrooms: allocationCountMap[lesson.id] || 0, // Use count instead of array
+          createdAt: lesson.createdAt || new Date().toISOString(),
+          prerequisites: lesson.prerequisites || [],
+          readingList: lesson.readingList || [],
+          assignmentList: lesson.assignmentList || []
         }))
 
         setLessons(enrichedLessons)
@@ -163,11 +185,15 @@ export function MyLessons() {
               ...lesson,
               title: updatedLesson.title,
               description: updatedLesson.description,
+              objective: updatedLesson.objective,
               status: updatedLesson.status,
               credits: updatedLesson.credits,
               estimatedEffortPerWeek: updatedLesson.estimatedEffortPerWeek,
               courseId: updatedLesson.courseId,
               courseTitle: updatedLesson.courseId ? courseMap[updatedLesson.courseId]?.title || "Unknown Course" : "Unassigned",
+              prerequisites: updatedLesson.prerequisites || [],
+              readingList: updatedLesson.readingList || [],
+              assignmentList: updatedLesson.assignmentList || []
             }
           }
           return lesson
@@ -233,20 +259,34 @@ export function MyLessons() {
           id: newLesson.id,
           title: newLesson.title,
           description: newLesson.description,
+          objective: newLesson.objective,
           courseId: newLesson.courseId,
           courseTitle: newLesson.courseId ? courseMap[newLesson.courseId]?.title || "Unknown Course" : "Unassigned",
           status: newLesson.status,
           credits: newLesson.credits,
           estimatedEffortPerWeek: newLesson.estimatedEffortPerWeek,
           designer: newLesson.designer,
-          allocatedClassrooms: newLesson.allocatedClassrooms || [],
-          createdAt: newLesson.createdAt || new Date().toISOString()
+          allocatedClassrooms: 0, // Start with 0 allocations for new lessons
+          createdAt: newLesson.createdAt || new Date().toISOString(),
+          prerequisites: newLesson.prerequisites || [],
+          readingList: newLesson.readingList || [],
+          assignmentList: newLesson.assignmentList || []
         }
 
         setLessons(prev => [enrichedLesson, ...prev])
         setIsCreateModalOpen(false)
       } else {
-        console.error("Failed to create lesson")
+        // Try to get error details from response
+        let errorMessage = "Failed to create lesson"
+        try {
+          const errorData = await res.json()
+          errorMessage = errorData.error || errorMessage
+        } catch (e) {
+          // If we can't parse the error response, use the status text
+          errorMessage = `Failed to create lesson: ${res.status} ${res.statusText}`
+        }
+        console.error("Failed to create lesson:", errorMessage)
+        alert(errorMessage)
       }
     } catch (error) {
       console.error("Error creating lesson:", error)
@@ -340,7 +380,7 @@ export function MyLessons() {
 
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Users className="w-4 h-4" />
-                  <span>{lesson.allocatedClassrooms.length} classroom{(lesson.allocatedClassrooms.length !== 1) ? 's' : ''}</span>
+                  <span>{lesson.allocatedClassrooms} classroom{(lesson.allocatedClassrooms !== 1) ? 's' : ''}</span>
                 </div>
 
                 <div className="pt-2 border-t">
