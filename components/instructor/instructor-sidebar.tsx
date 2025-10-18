@@ -29,6 +29,21 @@ export function InstructorSidebar({ activeTab, onTabChange }: InstructorSidebarP
     router.push("/")
   }
 
+  const handleNavigation = (tabId: string) => {
+    // Handle navigation for special tabs
+    switch (tabId) {
+      case "student":
+        router.push("/instructor/student")
+        break
+      case "report":
+        // Placeholder for report page
+        onTabChange(tabId)
+        break
+      default:
+        onTabChange(tabId)
+    }
+  }
+
   return (
     <div className="fixed left-0 top-0 w-64 bg-card border-r border-border flex flex-col h-screen z-10">
       {/* Header */}
@@ -52,7 +67,7 @@ export function InstructorSidebar({ activeTab, onTabChange }: InstructorSidebarP
                 key={item.id}
                 variant={activeTab === item.id ? "secondary" : "ghost"}
                 className="w-full justify-start"
-                onClick={() => onTabChange(item.id)}
+                onClick={() => handleNavigation(item.id)}
               >
                 <Icon className="w-4 h-4 mr-3" />
                 {item.label}
