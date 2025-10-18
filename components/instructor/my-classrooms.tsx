@@ -21,6 +21,7 @@ interface Classroom {
   supervisor: string
   capacity: number
   description?: string
+  enrolledStudentsCount?: number // Add this field for calculated count
 }
 
 export function MyClassrooms() {

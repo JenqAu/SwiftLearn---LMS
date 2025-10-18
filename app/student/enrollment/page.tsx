@@ -35,8 +35,10 @@ function EnrollmentPage() {
   const creditsPerCourse = 30
   const totalCredits = selectedCourses.length * creditsPerCourse
 
-  // Only show active courses for enrollment
-  const allCourses = (availableCourses as unknown as Course[]).filter((course) => course.status === "active")
+  // Only show active AND published courses for enrollment
+  const allCourses = (availableCourses as unknown as Course[]).filter(
+    (course) => course.status === "active" && (course as any).publishStatus === "published"
+  )
 
   useEffect(() => {
     // Pre-select courses the student is already enrolled in

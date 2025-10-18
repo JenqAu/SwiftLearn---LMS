@@ -63,6 +63,9 @@ function StudentClassroomContent() {
       // Get lesson details for enrolled lessons
       const lessonsRes = await fetch(`/api/lessons?ids=${enrolledLessonIds.join(',')}`)
       const lessonsData = await lessonsRes.json()
+      
+      // Filter to only show published lessons
+      const publishedLessons = lessonsData.filter((lesson: any) => lesson.status === "published")
 
       // For each enrolled lesson, get classroom allocations
       const classroomAllocationsPromises = enrolledLessonIds.map((lessonId: string) =>
@@ -81,7 +84,7 @@ function StudentClassroomContent() {
         }
         classroomMap[classroomId].push({
           ...allocation,
-          lesson: lessonsData.find((l: any) => l.id === allocation.lessonId)
+          lesson: publishedLessons.find((l: any) => l.id === allocation.lessonId)
         })
       })
 
@@ -102,7 +105,7 @@ function StudentClassroomContent() {
       )
 
       // Add allocation details to classrooms
-      const classroomsWithAllocations = studentClassrooms.map(classroom => ({
+      const classroomsWithAllocations = studentClassrooms.map((classroom: Classroom) => ({
         ...classroom,
         allocations: classroomMap[classroom.id] || []
       }))
