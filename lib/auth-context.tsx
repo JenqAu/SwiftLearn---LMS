@@ -223,6 +223,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = () => {
     setUser(null)
+    localStorage.removeItem("swiftlearn_background_theme")
     window.location.href = "/" // Redirect to welcome page
   }
 
