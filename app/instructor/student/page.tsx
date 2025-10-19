@@ -86,6 +86,15 @@ function InstructorStudentsContent() {
   }
 
   const getAvatarColor = (email: string) => {
+    const isAccessible = document.body.classList.contains('theme-accessible')
+    
+    if (isAccessible) {
+      const hash = email.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
+      const grayValues = [107, 115, 156]
+      const index = hash % grayValues.length
+      return `rgb(${grayValues[index]}, ${grayValues[index]}, ${grayValues[index]})`
+    }
+    
     const hash = email.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
     const hue = hash % 360
     return `hsl(${hue}, 70%, 50%)`

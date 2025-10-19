@@ -94,7 +94,7 @@ function StudentDashboardContent() {
     const { backgroundTheme, setBackgroundTheme } = useTheme()
     const [selectedBackground, setSelectedBackground] = useState(backgroundTheme)
 
-    const handleBackgroundChange = (value: "default" | "blue" | "pink" | "green" | "pokemon" | "nature" | "taylor") => {
+    const handleBackgroundChange = (value: "default" | "blue" | "pink" | "green" | "pokemon" | "nature" | "taylor" | "accessible") => {
       setSelectedBackground(value)
       setBackgroundTheme(value)
     }
@@ -136,6 +136,10 @@ function StudentDashboardContent() {
               <div className="flex items-center space-x-2">
                 <RadioGroupItem value="taylor" id="taylor" />
                 <Label htmlFor="taylor">Taylor Swift</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="accessible" id="accessible" />
+                <Label htmlFor="accessible">Colourblind</Label>
               </div>
             </RadioGroup>
           </CardContent>

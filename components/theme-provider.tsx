@@ -3,7 +3,7 @@ import type React from "react"
 import { createContext, useContext, useEffect, useState } from "react"
 
 type Theme = "light" | "dark"
-type BackgroundTheme = "default" | "blue" | "pink" | "green" | "pokemon" | "nature" | "taylor"
+type BackgroundTheme = "default" | "blue" | "pink" | "green" | "pokemon" | "nature" | "taylor" | "accessible"
 
 interface ThemeContextType {
   theme: Theme
@@ -43,7 +43,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [backgroundTheme, setBackgroundThemeState] = useState<BackgroundTheme>(() => {
     try {
       const stored = localStorage.getItem("swiftlearn_background_theme")
-      if (stored === "default" || stored === "blue" || stored === "pink" || stored === "green" || stored === "pokemon" || stored === "nature" || stored === "taylor") return stored
+      if (stored === "default" || stored === "blue" || stored === "pink" || stored === "green" || stored === "pokemon" || stored === "nature" || stored === "taylor" || stored === "accessible") return stored
     } catch {}
     return "default" // default
   })
@@ -54,7 +54,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     } catch {}
     const body = document.body
     // Remove previous theme classes
-    body.classList.remove("blue", "pink", "green", "theme-pokemon", "theme-nature", "theme-taylor")
+    body.classList.remove("blue", "pink", "green", "theme-pokemon", "theme-nature", "theme-taylor", "theme-accessible")
     // Add new theme class - only apply in light mode, dark mode should be clean
     if (theme !== "dark" && backgroundTheme !== "default") {
       if (backgroundTheme === "pokemon") {
@@ -63,6 +63,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         body.classList.add("theme-nature")
       } else if (backgroundTheme === "taylor") {
         body.classList.add("theme-taylor")
+      } else if (backgroundTheme === "accessible") {
+        body.classList.add("theme-accessible")
       } else {
         body.classList.add(backgroundTheme)
       }

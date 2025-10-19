@@ -125,6 +125,24 @@ function StudentLessonsContent() {
   }
 
   const getStatusColor = (status: string) => {
+    // Check if accessible theme is active
+    const isAccessible = document.body.classList.contains('theme-accessible')
+
+    if (isAccessible) {
+      // Use monochrome colors for accessibility
+      switch (status) {
+        case "completed":
+          return "bg-gray-800 text-white border-gray-800"
+        case "enrolled":
+          return "bg-gray-600 text-white border-gray-600"
+        case "dropped":
+          return "bg-gray-900 text-white border-gray-900"
+        default:
+          return "bg-gray-500 text-white border-gray-500"
+      }
+    }
+
+    // Default theme colors
     switch (status) {
       case "completed":
         return "bg-green-600 text-white border-green-600"
@@ -257,7 +275,7 @@ function StudentLessonsContent() {
                       <Progress value={lesson.progress} className="h-2" />
 
                       {lesson.progress === 100 ? (
-                        <div className="flex items-center gap-2 mt-2 text-green-400 text-sm">
+                        <div className={`flex items-center gap-2 mt-2 text-sm ${document.body.classList.contains('theme-accessible') ? 'text-gray-700' : 'text-green-400'}`}>
                           <CheckCircle className="w-4 h-4" />
                           Completed
                         </div>
@@ -272,7 +290,7 @@ function StudentLessonsContent() {
                     {/* Timeslot Information - only show if no classroom assigned */}
                     {!lesson.classroomId && (
                       <div className="border-t pt-3 mt-3">
-                        <div className="flex items-center gap-2 text-sm text-orange-400 mb-2">
+                        <div className={`flex items-center gap-2 text-sm mb-2 ${document.body.classList.contains('theme-accessible') ? 'text-gray-600' : 'text-orange-400'}`}>
                           <AlertCircle className="w-4 h-4" />
                           <span>No classroom timeslot selected</span>
                         </div>
