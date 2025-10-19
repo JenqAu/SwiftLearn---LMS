@@ -22,7 +22,7 @@ function InstructorDashboardContent() {
     const { backgroundTheme, setBackgroundTheme } = useTheme()
     const [selectedBackground, setSelectedBackground] = useState(backgroundTheme)
 
-    const handleBackgroundChange = (value: "default" | "blue" | "pink" | "green" | "pokemon" | "nature" | "taylor" | "accessible") => {
+    const handleBackgroundChange = (value: "default" | "pokemon" | "nature" | "taylor" | "accessible") => {
       setSelectedBackground(value)
       setBackgroundTheme(value)
     }
@@ -41,18 +41,7 @@ function InstructorDashboardContent() {
                 <RadioGroupItem value="default" id="default" />
                 <Label htmlFor="default">Default</Label>
               </div>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="blue" id="blue" />
-                <Label htmlFor="blue">Blue</Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="pink" id="pink" />
-                <Label htmlFor="pink">Pink</Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="green" id="green" />
-                <Label htmlFor="green">Green</Label>
-              </div>
+              {/* Removed generic color themes; keeping curated backgrounds and accessible option */}
               <div className="flex items-center space-x-2">
                 <RadioGroupItem value="pokemon" id="pokemon" />
                 <Label htmlFor="pokemon">Pokemon</Label>

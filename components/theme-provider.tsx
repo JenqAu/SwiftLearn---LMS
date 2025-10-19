@@ -3,7 +3,7 @@ import type React from "react"
 import { createContext, useContext, useEffect, useState } from "react"
 
 type Theme = "light" | "dark"
-type BackgroundTheme = "default" | "blue" | "pink" | "green" | "pokemon" | "nature" | "taylor" | "accessible"
+type BackgroundTheme = "default" | "pokemon" | "nature" | "taylor" | "accessible"
 
 interface ThemeContextType {
   theme: Theme
@@ -43,7 +43,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [backgroundTheme, setBackgroundThemeState] = useState<BackgroundTheme>(() => {
     try {
       const stored = localStorage.getItem("swiftlearn_background_theme")
-      if (stored === "default" || stored === "blue" || stored === "pink" || stored === "green" || stored === "pokemon" || stored === "nature" || stored === "taylor" || stored === "accessible") return stored
+      if (stored === "default" || stored === "pokemon" || stored === "nature" || stored === "taylor" || stored === "accessible") return stored as BackgroundTheme
     } catch {}
     return "default" // default
   })
@@ -53,8 +53,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem("swiftlearn_background_theme", backgroundTheme)
     } catch {}
     const body = document.body
-    // Remove previous theme classes
-    body.classList.remove("blue", "pink", "green", "theme-pokemon", "theme-nature", "theme-taylor", "theme-accessible")
+  // Remove previous theme classes (keep only classes this app now uses)
+  body.classList.remove("theme-pokemon", "theme-nature", "theme-taylor", "theme-accessible")
     // Add new theme class - only apply in light mode, dark mode should be clean
     if (theme !== "dark" && backgroundTheme !== "default") {
       if (backgroundTheme === "pokemon") {
@@ -65,8 +65,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         body.classList.add("theme-taylor")
       } else if (backgroundTheme === "accessible") {
         body.classList.add("theme-accessible")
-      } else {
-        body.classList.add(backgroundTheme)
       }
     }
   }, [backgroundTheme, theme])
