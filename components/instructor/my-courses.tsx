@@ -25,6 +25,8 @@ export function MyCourses() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [editingCourse, setEditingCourse] = useState<any | null>(null)
+  const [blockDialogOpen, setBlockDialogOpen] = useState(false)
+  const [blockedCourseInfo, setBlockedCourseInfo] = useState<{ title: string; studentCount: number } | null>(null)
 
   // Helper function to get instructor name from ID
   const getInstructorName = (instructorId: string) => {
