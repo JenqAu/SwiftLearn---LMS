@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import { BookOpen, User, Settings, LogOut, GraduationCap, MapPin, FileText } from "lucide-react"
+import { BookOpen, User, Settings, LogOut, GraduationCap, MapPin, FileText, BarChart3, UsersRound } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { useRouter } from "next/navigation"
 
@@ -15,7 +15,9 @@ const sidebarItems = [
   { id: "my-courses", label: "My Courses", icon: BookOpen },
   { id: "my-lessons", label: "My Lessons", icon: FileText },
   { id: "my-classrooms", label: "My Classrooms", icon: MapPin },
-  { id: "profile", label: "Profile", icon: User },
+  { id: "student", label: "Student", icon: UsersRound },
+  { id: "report", label: "Report", icon: BarChart3 },
+  // { id: "profile", label: "Profile", icon: User },
   { id: "settings", label: "Settings", icon: Settings },
 ]
 
@@ -29,7 +31,7 @@ export function StudentSidebar({ activeTab, onTabChange }: StudentSidebarProps) 
     // Navigate to the appropriate page
     switch (tabId) {
       case "my-courses":
-        router.push("/student/dashboard")
+        router.push("/student/dashboard?tab=my-courses")
         break
       case "my-lessons":
         router.push("/student/lessons")
@@ -37,11 +39,17 @@ export function StudentSidebar({ activeTab, onTabChange }: StudentSidebarProps) 
       case "my-classrooms":
         router.push("/student/classroom")
         break
+      case "student":
+        router.push("/student/student")
+        break
+      case "report":
+        router.push("/student/dashboard?tab=report")
+        break
       case "profile":
         // Profile page not implemented yet
         break
       case "settings":
-        // Settings page not implemented yet
+        router.push("/student/dashboard?tab=settings")
         break
     }
   }

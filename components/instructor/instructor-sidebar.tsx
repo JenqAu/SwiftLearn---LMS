@@ -2,9 +2,9 @@
 
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import { BookOpen, LogOut, GraduationCap, Users, FileText, Settings } from "lucide-react"
+import { BookOpen, LogOut, GraduationCap, Users, FileText, Settings, UsersRound, BarChart3 } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
-import { useRouter } from "next/navigation"
+import { useRouter, usePathname } from "next/navigation"
 
 interface InstructorSidebarProps {
   activeTab: string
@@ -15,16 +15,61 @@ const sidebarItems = [
   { id: "my-courses", label: "My Courses", icon: BookOpen },
   { id: "my-lessons", label: "My Lessons", icon: FileText },
   { id: "my-classrooms", label: "My Classrooms", icon: Users },
+  { id: "student", label: "Student", icon: UsersRound },
+  { id: "report", label: "Report", icon: BarChart3 },
   { id: "settings", label: "Settings", icon: Settings }
 ]
 
 export function InstructorSidebar({ activeTab, onTabChange }: InstructorSidebarProps) {
   const { logout } = useAuth()
   const router = useRouter()
+  const pathname = usePathname()
+
+  // Determine active tab based on current path
+  const getActiveTab = () => {
+    if (pathname === "/instructor/student") return "student"
+    if (pathname === "/instructor/dashboard") {
+      return activeTab
+    }
+    return activeTab
+  }
+
+  const currentActiveTab = getActiveTab()
 
   const handleLogout = () => {
     logout()
     router.push("/")
+  }
+
+  const handleNavigation = (tabId: string) => {
+    onTabChange(tabId)
+    
+    // Navigate to the appropriate page
+    switch (tabId) {
+      case "my-courses":
+        router.push("/instructor/dashboard?tab=my-courses")
+        break
+      case "my-lessons":
+        router.push("/instructor/dashboard?tab=my-lessons")
+        break
+      case "my-classrooms":
+        router.push("/instructor/dashboard?tab=my-classrooms")
+        break
+      case "student":
+        router.push("/instructor/student")
+        break
+      case "report":
+        // For now, navigate to dashboard with report tab
+        router.push("/instructor/dashboard?tab=report")
+        break
+      case "settings":
+        // For now, navigate to dashboard with settings tab
+        router.push("/instructor/dashboard?tab=settings")
+        break
+      default:
+        // For tabs handled within the current page, use onTabChange
+        onTabChange(tabId)
+    }
   }
 
   return (
@@ -48,9 +93,9 @@ export function InstructorSidebar({ activeTab, onTabChange }: InstructorSidebarP
             return (
               <Button
                 key={item.id}
-                variant={activeTab === item.id ? "secondary" : "ghost"}
+                variant={currentActiveTab === item.id ? "secondary" : "ghost"}
                 className="w-full justify-start"
-                onClick={() => onTabChange(item.id)}
+                onClick={() => handleNavigation(item.id)}
               >
                 <Icon className="w-4 h-4 mr-3" />
                 {item.label}

@@ -12,17 +12,15 @@ import { MapPin, Calendar, Users, Clock, ArrowLeft, BookOpen, Award, Info } from
 interface Classroom {
   id: string
   name: string
-  type: "online" | "physical"
+  type: "Online" | "Physical"
   location?: string
+  link?: string
   supervisor: string
-  duration: number
-  startDate: string
-  endDate: string
-  status: "active" | "inactive" | "completed"
-  maxCapacity: number
+  capacity: number
   description?: string
   allocatedLessons: string[]
   enrolledStudents: string[]
+  allocations?: any[] // New field for classroom allocations
 }
 
 interface Lesson {
@@ -35,6 +33,7 @@ interface Lesson {
   courseId: string
   designer: string
   estimatedEffortPerWeek: number
+  allocations?: any[] // Add allocations field
 }
 
 function StudentClassroomDetailContent() {
@@ -74,20 +73,34 @@ function StudentClassroomDetailContent() {
       // Extract lesson IDs the student is enrolled in
       const enrolledLessonIds = enrolledLessonsData.map((enrollment: any) => enrollment.lessonId)
 
-      // Get lesson details for enrolled lessons
-      const lessonsRes = await fetch(`/api/lessons?ids=${enrolledLessonIds.join(',')}`)
-      const lessonsData = await lessonsRes.json()
-
-      // Filter lessons that are allocated to this classroom
-      const classroomLessons = lessonsData.filter((lesson: any) =>
-        lesson.allocatedClassrooms && lesson.allocatedClassrooms.includes(classroomId)
+      // Get classroom allocations for enrolled lessons
+      const allocationsPromises = enrolledLessonIds.map((lessonId: string) =>
+        fetch(`/api/lesson-classroom?lessonId=${lessonId}`).then(res => res.json())
       )
 
-      if (classroomLessons.length === 0) {
+      const allocationsArrays = await Promise.all(allocationsPromises)
+      const allAllocations = allocationsArrays.flat()
+
+      // Filter allocations for this specific classroom
+      const classroomAllocations = allAllocations.filter((allocation: any) =>
+        allocation.classroomId === classroomId
+      )
+
+      if (classroomAllocations.length === 0) {
         setError("You don't have any enrolled lessons allocated to this classroom")
         setLoading(false)
         return
       }
+
+      // Get unique lesson IDs from allocations
+      const allocatedLessonIds = [...new Set(classroomAllocations.map((alloc: any) => alloc.lessonId))]
+
+      // Get lesson details for allocated lessons
+      const lessonsRes = await fetch(`/api/lessons?ids=${allocatedLessonIds.join(',')}`)
+      const lessonsData = await lessonsRes.json()
+      
+      // Filter to only show published lessons
+      const publishedLessons = lessonsData.filter((lesson: any) => lesson.status === "published")
 
       // Fetch classroom details
       const classroomRes = await fetch(`/api/classrooms`)
@@ -100,29 +113,27 @@ function StudentClassroomDetailContent() {
         return
       }
 
-      setClassroom(foundClassroom)
+      // Add allocations to classroom
+      const classroomWithAllocations = {
+        ...foundClassroom,
+        allocations: classroomAllocations
+      }
 
-      // Set only the student's enrolled lessons that are allocated to this classroom
-      setLessons(classroomLessons)
+      setClassroom(classroomWithAllocations)
+
+      // Set lessons with allocation information (only published lessons)
+      const lessonsWithAllocations = publishedLessons.map((lesson: any) => ({
+        ...lesson,
+        allocations: classroomAllocations.filter((alloc: any) => alloc.lessonId === lesson.id)
+      }))
+
+      setLessons(lessonsWithAllocations)
 
     } catch (error) {
       console.error('Failed to fetch classroom details:', error)
       setError("Failed to load classroom details")
     } finally {
       setLoading(false)
-    }
-  }
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "active":
-        return "bg-green-100 text-green-800 border-green-200"
-      case "inactive":
-        return "bg-yellow-100 text-yellow-800 border-yellow-200"
-      case "completed":
-        return "bg-gray-100 text-gray-800 border-gray-200"
-      default:
-        return "bg-gray-100 text-gray-800 border-gray-200"
     }
   }
 
@@ -213,9 +224,6 @@ function StudentClassroomDetailContent() {
                   <CardTitle className="text-3xl flex items-center gap-3">
                     <BookOpen className="w-8 h-8 text-primary" />
                     {classroom.name}
-                    <Badge className={getStatusColor(classroom.status)}>
-                      {classroom.status}
-                    </Badge>
                     <Badge variant="outline">
                       {classroom.type}
                     </Badge>
@@ -230,22 +238,23 @@ function StudentClassroomDetailContent() {
                       <span>Supervisor: {classroom.supervisor}</span>
                     </div>
                     <div className="flex items-center gap-2 text-base text-muted-foreground">
-                      <Clock className="w-4 h-4 text-primary" />
-                      <span>{classroom.duration} weeks</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-base text-muted-foreground">
-                      <Calendar className="w-4 h-4 text-primary" />
-                      <span>{formatDate(classroom.startDate)} - {formatDate(classroom.endDate)}</span>
+                      <Users className="w-4 h-4 text-primary" />
+                      <span>Capacity: {classroom.enrolledStudents.length}/{classroom.capacity}</span>
                     </div>
                   </div>
                 </div>
               </div>
             </CardHeader>
             <CardContent>
-              {classroom.location && (
+              {classroom.type === "Physical" && classroom.location && (
                 <div className="flex items-center gap-2 mb-3">
                   <MapPin className="w-4 h-4 text-primary" />
                   <span className="text-base">{classroom.location}</span>
+                </div>
+              )}
+              {classroom.type === "Online" && classroom.link && (
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="text-base">Meeting Link: <a href={classroom.link} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{classroom.link}</a></span>
                 </div>
               )}
               <div className="text-lg text-muted-foreground mt-2">{classroom.description}</div>
@@ -300,6 +309,91 @@ function StudentClassroomDetailContent() {
                       <div className="text-base text-foreground mb-3">
                         <span className="font-semibold text-primary">Description:</span> {lesson.description}
                       </div>
+                      
+                      {/* Show scheduling information */}
+                      {lesson.allocations && lesson.allocations.length > 0 && (
+                        <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg space-y-3">
+                          <div className="text-sm font-medium text-blue-900 mb-2">Enrolled Schedule</div>
+                          
+                          {lesson.allocations.map((allocation: any, index: number) => {
+                            const startTime = new Date(allocation.startTime)
+                            const endTime = new Date(allocation.endTime)
+                            
+                            // Get enrollment count for this specific timeslot
+                            const enrollmentCount = allocation.currentEnrollments || 1 // Default to 1 if not available
+                            const maxCapacity = classroom.capacity || 30
+                            
+                            return (
+                              <div key={index} className="bg-white p-3 rounded border border-blue-100 space-y-2">
+                                {/* Classroom */}
+                                <div className="flex items-center gap-2 text-sm">
+                                  <span className="text-blue-700">📍</span>
+                                  <span className="text-blue-700 font-medium">Classroom:</span>
+                                  <span className="text-blue-800">{classroom.name}</span>
+                                </div>
+
+                                {/* Location */}
+                                <div className="flex items-center gap-2 text-sm">
+                                  <span className="text-blue-700">🏫</span>
+                                  <span className="text-blue-700 font-medium">Location:</span>
+                                  <span className="text-blue-800">
+                                    {classroom.type === "Online"
+                                      ? (classroom.link || "Online Classroom")
+                                      : (classroom.location || "Physical Classroom")
+                                    }
+                                  </span>
+                                </div>
+
+                                {/* Start Date */}
+                                <div className="flex items-center gap-2 text-sm">
+                                  <span className="text-blue-700">📅</span>
+                                  <span className="text-blue-700 font-medium">Start Date:</span>
+                                  <span className="text-blue-800">
+                                    {startTime.toLocaleDateString('en-US', {
+                                      year: 'numeric',
+                                      month: 'short', 
+                                      day: 'numeric'
+                                    })}
+                                  </span>
+                                </div>
+
+                                {/* Duration */}
+                                <div className="flex items-center gap-2 text-sm">
+                                  <span className="text-blue-700">⏱</span>
+                                  <span className="text-blue-700 font-medium">Duration:</span>
+                                  <span className="text-blue-800">{allocation.durationWeeks || 2} weeks</span>
+                                </div>
+
+                                {/* Time */}
+                                <div className="flex items-center gap-2 text-sm">
+                                  <span className="text-blue-700">🕓</span>
+                                  <span className="text-blue-700 font-medium">Time:</span>
+                                  <span className="text-blue-800">
+                                    {startTime.toLocaleTimeString('en-US', {
+                                      hour: 'numeric',
+                                      minute: '2-digit',
+                                      hour12: true
+                                    })} - {endTime.toLocaleTimeString('en-US', {
+                                      hour: 'numeric',
+                                      minute: '2-digit',
+                                      hour12: true
+                                    })}
+                                  </span>
+                                </div>
+
+                                {/* Enrolled Count */}
+                                <div className="flex items-center gap-2 text-sm">
+                                  <span className="text-blue-700">👥</span>
+                                  <span className="text-blue-700 font-medium">Enrolled:</span>
+                                  <span className={`text-blue-800 ${enrollmentCount >= maxCapacity ? 'text-red-600 font-medium' : ''}`}>
+                                    {enrollmentCount} / {maxCapacity} students
+                                  </span>
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 ))}

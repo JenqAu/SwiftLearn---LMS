@@ -14,14 +14,18 @@ interface Lesson {
   id: string
   title: string
   description: string
+  objective?: string
   courseId: string
   courseTitle?: string
   status: "draft" | "published"
   credits: number
   estimatedEffortPerWeek: number
   designer: string
-  allocatedClassrooms: string[]
+  allocatedClassrooms: number
   createdAt: string
+  prerequisites?: string[]
+  readingList?: string[]
+  assignmentList?: string[]
 }
 
 export function MyLessons() {
@@ -72,19 +76,37 @@ export function MyLessons() {
           return acc
         }, {})
 
-        // Enrich lessons with course information
+        // For each lesson, get the classroom allocation count
+        const allocationPromises = lessonsData.map((lesson: any) =>
+          fetch(`/api/lesson-classroom?lessonId=${lesson.id}`).then(res => res.json())
+        )
+        
+        const allocationArrays = await Promise.all(allocationPromises)
+        
+        // Create allocation count map
+        const allocationCountMap: Record<string, number> = {}
+        allocationArrays.forEach((allocations: any[], index: number) => {
+          const lessonId = lessonsData[index].id
+          allocationCountMap[lessonId] = allocations.length
+        })
+
+        // Enrich lessons with course information and allocation counts
         const enrichedLessons = lessonsData.map((lesson: any) => ({
           id: lesson.id,
           title: lesson.title,
           description: lesson.description,
+          objective: lesson.objective,
           courseId: lesson.courseId,
           courseTitle: lesson.courseId ? courseMap[lesson.courseId]?.title || "Unknown Course" : "Unassigned",
           status: lesson.status,
           credits: lesson.credits,
           estimatedEffortPerWeek: lesson.estimatedEffortPerWeek,
           designer: lesson.designer,
-          allocatedClassrooms: lesson.allocatedClassrooms || [],
-          createdAt: lesson.createdAt || new Date().toISOString()
+          allocatedClassrooms: allocationCountMap[lesson.id] || 0, // Use count instead of array
+          createdAt: lesson.createdAt || new Date().toISOString(),
+          prerequisites: lesson.prerequisites || [],
+          readingList: lesson.readingList || [],
+          assignmentList: lesson.assignmentList || []
         }))
 
         setLessons(enrichedLessons)
@@ -115,6 +137,22 @@ export function MyLessons() {
   }
 
   const getStatusColor = (status: string) => {
+    // Check if accessible theme is active
+    const isAccessible = document.body.classList.contains('theme-accessible')
+
+    if (isAccessible) {
+      // Use monochrome colors for accessibility
+      switch (status) {
+        case "published":
+          return "bg-gray-800 text-white border-gray-800"
+        case "draft":
+          return "bg-gray-600 text-white border-gray-600"
+        default:
+          return "bg-gray-500 text-white border-gray-500"
+      }
+    }
+
+    // Default theme colors
     switch (status) {
       case "published":
         return "bg-green-100 text-green-800 border-green-200"
@@ -163,15 +201,41 @@ export function MyLessons() {
               ...lesson,
               title: updatedLesson.title,
               description: updatedLesson.description,
+              objective: updatedLesson.objective,
               status: updatedLesson.status,
               credits: updatedLesson.credits,
               estimatedEffortPerWeek: updatedLesson.estimatedEffortPerWeek,
               courseId: updatedLesson.courseId,
               courseTitle: updatedLesson.courseId ? courseMap[updatedLesson.courseId]?.title || "Unknown Course" : "Unassigned",
+              prerequisites: updatedLesson.prerequisites || [],
+              readingList: updatedLesson.readingList || [],
+              assignmentList: updatedLesson.assignmentList || []
             }
           }
           return lesson
         }))
+
+        // Update course totalCredit if the lesson belongs to a course
+        if (updatedLesson.courseId) {
+          try {
+            // Fetch all lessons for the course to calculate total credits
+            const courseLessonsRes = await fetch(`/api/lessons?courseId=${updatedLesson.courseId}`)
+            if (courseLessonsRes.ok) {
+              const courseLessons = await courseLessonsRes.json()
+              const totalCredit = courseLessons.reduce((sum: number, lesson: any) => sum + (lesson.credits || 0), 0)
+              
+              // Update the course's totalCredit
+              await fetch(`/api/instructor-courses?id=${updatedLesson.courseId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ totalCredit }),
+              })
+            }
+          } catch (error) {
+            console.error("Error updating course totalCredit:", error)
+          }
+        }
+
         setIsEditModalOpen(false)
         setEditingLesson(null)
       } else {
@@ -189,6 +253,10 @@ export function MyLessons() {
   const confirmDeleteLesson = async () => {
     if (!deletingLessonId) return
 
+    // Get the courseId before deleting
+    const lessonToDelete = lessons.find(l => l.id === deletingLessonId)
+    const courseId = lessonToDelete?.courseId
+
     try {
       const res = await fetch(`/api/lessons?id=${deletingLessonId}`, {
         method: "DELETE",
@@ -196,6 +264,27 @@ export function MyLessons() {
 
       if (res.ok) {
         setLessons(prev => prev.filter(lesson => lesson.id !== deletingLessonId))
+
+        // Update course totalCredit if the lesson belonged to a course
+        if (courseId) {
+          try {
+            // Fetch all remaining lessons for the course to calculate total credits
+            const courseLessonsRes = await fetch(`/api/lessons?courseId=${courseId}`)
+            if (courseLessonsRes.ok) {
+              const courseLessons = await courseLessonsRes.json()
+              const totalCredit = courseLessons.reduce((sum: number, lesson: any) => sum + (lesson.credits || 0), 0)
+              
+              // Update the course's totalCredit
+              await fetch(`/api/instructor-courses?id=${courseId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ totalCredit }),
+              })
+            }
+          } catch (error) {
+            console.error("Error updating course totalCredit after deletion:", error)
+          }
+        }
       } else {
         console.error("Failed to delete lesson")
       }
@@ -233,20 +322,34 @@ export function MyLessons() {
           id: newLesson.id,
           title: newLesson.title,
           description: newLesson.description,
+          objective: newLesson.objective,
           courseId: newLesson.courseId,
           courseTitle: newLesson.courseId ? courseMap[newLesson.courseId]?.title || "Unknown Course" : "Unassigned",
           status: newLesson.status,
           credits: newLesson.credits,
           estimatedEffortPerWeek: newLesson.estimatedEffortPerWeek,
           designer: newLesson.designer,
-          allocatedClassrooms: newLesson.allocatedClassrooms || [],
-          createdAt: newLesson.createdAt || new Date().toISOString()
+          allocatedClassrooms: 0, // Start with 0 allocations for new lessons
+          createdAt: newLesson.createdAt || new Date().toISOString(),
+          prerequisites: newLesson.prerequisites || [],
+          readingList: newLesson.readingList || [],
+          assignmentList: newLesson.assignmentList || []
         }
 
         setLessons(prev => [enrichedLesson, ...prev])
         setIsCreateModalOpen(false)
       } else {
-        console.error("Failed to create lesson")
+        // Try to get error details from response
+        let errorMessage = "Failed to create lesson"
+        try {
+          const errorData = await res.json()
+          errorMessage = errorData.error || errorMessage
+        } catch (e) {
+          // If we can't parse the error response, use the status text
+          errorMessage = `Failed to create lesson: ${res.status} ${res.statusText}`
+        }
+        console.error("Failed to create lesson:", errorMessage)
+        alert(errorMessage)
       }
     } catch (error) {
       console.error("Error creating lesson:", error)
@@ -340,7 +443,7 @@ export function MyLessons() {
 
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Users className="w-4 h-4" />
-                  <span>{lesson.allocatedClassrooms.length} classroom{(lesson.allocatedClassrooms.length !== 1) ? 's' : ''}</span>
+                  <span>{lesson.allocatedClassrooms} classroom{(lesson.allocatedClassrooms !== 1) ? 's' : ''}</span>
                 </div>
 
                 <div className="pt-2 border-t">
@@ -370,7 +473,7 @@ export function MyLessons() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-red-500" />
+              <AlertTriangle className={`w-5 h-5 ${document.body.classList.contains('theme-accessible') ? 'text-gray-700' : 'text-red-500'}`} />
               Delete Lesson
             </AlertDialogTitle>
             <AlertDialogDescription>
@@ -379,7 +482,7 @@ export function MyLessons() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDeleteLesson} className="bg-red-600 hover:bg-red-700">
+            <AlertDialogAction onClick={confirmDeleteLesson} className={document.body.classList.contains('theme-accessible') ? "bg-gray-800 hover:bg-gray-900 text-white" : "bg-red-600 hover:bg-red-700"}>
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
