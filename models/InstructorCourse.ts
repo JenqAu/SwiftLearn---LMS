@@ -6,6 +6,7 @@ const InstructorCourseSchema = new mongoose.Schema(
     title: { type: String, required: true }, // Course title
     director: { type: String, required: true }, // Course director
     status: { type: String, enum: ["active", "inactive"], default: "inactive" },
+    publishStatus: { type: String, enum: ["draft", "published"], default: "draft" },
     studentsEnrolled: [{ type: String }], // Array of student IDs
     classrooms: [{ type: String }], // Array of classroom IDs
     lessons: [{ type: String }], // Array of lesson IDs

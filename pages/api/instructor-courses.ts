@@ -7,11 +7,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   if (req.method === "GET") {
     try {
-      const { director } = req.query
+      const { director, id } = req.query
       let query: any = {}
       if (director) query.director = director
+      if (id) query.id = id
       const courses = await InstructorCourse.find(query).sort({ createdAt: -1 })
-      res.status(200).json(courses)
+      // If searching by ID, return single course or the array
+      if (id && courses.length === 1) {
+        res.status(200).json(courses[0])
+      } else {
+        res.status(200).json(courses)
+      }
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch courses" })
     }
@@ -22,6 +28,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         title,
         director,
         status,
+        publishStatus,
         studentsEnrolled,
         classrooms,
         lessons,
@@ -33,6 +40,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         title,
         director,
         status,
+        publishStatus: publishStatus || "draft",
         studentsEnrolled: studentsEnrolled || [],
         classrooms: classrooms || [],
         lessons: lessons || [],

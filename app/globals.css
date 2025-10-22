@@ -120,9 +120,135 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
+    background: var(--background);
   }
   .font-heading {
     font-family: var(--font-space-grotesk);
   }
+}
+
+/* Special theme for pokemon with image */
+.theme-pokemon {
+  background-image: url('/pokemon3.jpg') !important;
+  background-size: cover !important;
+  background-position: -20% -20% center !important;
+  background-attachment: fixed !important;
+  --card: oklch(0.9 0.15 70);
+  --card-foreground: oklch(0.2 0 0);
+  --sidebar: oklch(0.85 0.15 70);
+  --sidebar-foreground: oklch(0.2 0 0);
+  --sidebar-primary: oklch(0.9 0.15 70);
+  --sidebar-primary-foreground: oklch(0.2 0 0);
+  --sidebar-accent: oklch(0.95 0.15 70);
+  --sidebar-accent-foreground: oklch(0.2 0 0);
+  --sidebar-border: oklch(0.8 0.15 70);
+}
+
+/* Special theme for nature with image */
+.theme-nature {
+  background-image: url('/nature4.jpg') !important;
+  background-size: cover !important;
+  background-position: center !important;
+  background-attachment: fixed !important;
+  --card: oklch(0.9 0.1 120);
+  --card-foreground: oklch(0.2 0 0);
+  --sidebar: oklch(0.85 0.1 120);
+  --sidebar-foreground: oklch(0.2 0 0);
+  --sidebar-primary: oklch(0.9 0.1 120);
+  --sidebar-primary-foreground: oklch(0.2 0 0);
+  --sidebar-accent: oklch(0.95 0.1 120);
+  --sidebar-accent-foreground: oklch(0.2 0 0);
+  --sidebar-border: oklch(0.8 0.1 120);
+}
+
+/* Special theme for taylor swift with image */
+.theme-taylor {
+  background-image: url('/NEWTAYLOR.png') !important;
+  background-size: 120% contain !important;
+  background-position: center !important;
+  background-attachment: fixed !important;
+  background-repeat: no-repeat !important;
+  --background: oklch(9.693% 0.00001 271.152);
+  --foreground: oklch(0.95 0 0);
+  --card: oklch(35.583% 0.05466 163.581);
+  --card-foreground: oklch(0.95 0 0);
+  --popover: oklch(0.1 0 0);
+  --popover-foreground: oklch(0.95 0 0);
+  --primary: oklch(0.55 0.15 200);
+  --primary-foreground: oklch(0.95 0 0);
+  --secondary: oklch(0.55 0.15 200);
+  --secondary-foreground: oklch(0.1 0 0);
+  --muted: oklch(0.2 0 0);
+  --muted-foreground: oklch(0.7 0 0);
+  --accent: oklch(0.65 0.2 270);
+  --accent-foreground: oklch(0.1 0 0);
+  --destructive: oklch(0.6 0.2 25);
+  --destructive-foreground: oklch(0.95 0 0);
+  --border: oklch(0.25 0 0);
+  --input: oklch(0.2 0 0);
+  --ring: oklch(0.6 0.15 140 / 0.5);
+  --chart-1: oklch(0.65 0.15 140);
+  --chart-2: oklch(0.7 0.15 80);
+  --chart-3: oklch(0.65 0.2 250);
+  --chart-4: oklch(0.65 0.25 350);
+  --chart-5: oklch(0.6 0.25 280);
+  --sidebar: oklch(0.15 0 0);
+  --sidebar-foreground: oklch(0.95 0 0);
+  --sidebar-primary: oklch(0.6 0.15 140);
+  --sidebar-primary-foreground: oklch(0.1 0 0);
+  --sidebar-accent: oklch(0.2 0 0);
+  --sidebar-accent-foreground: oklch(0.95 0 0);
+  --sidebar-border: oklch(0.25 0 0);
+  --sidebar-ring: oklch(0.6 0.15 140 / 0.5);
+}
+
+/* Special theme for accessibility (colorblind-friendly) */
+.theme-accessible {
+  background: linear-gradient(135deg, #ffffff 0%, #f5f5f5 100%) !important;
+  --background: oklch(0.98 0 0);
+  --foreground: oklch(0.15 0 0);
+  --card: oklch(0.95 0 0);
+  --card-foreground: oklch(0.15 0 0);
+  --popover: oklch(0.98 0 0);
+  --popover-foreground: oklch(0.15 0 0);
+  --primary: oklch(0.2 0 0);
+  --primary-foreground: oklch(0.98 0 0);
+  --secondary: oklch(0.8 0 0);
+  --secondary-foreground: oklch(0.15 0 0);
+  --muted: oklch(0.92 0 0);
+  --muted-foreground: oklch(0.45 0 0);
+  --accent: oklch(0.3 0 0);
+  --accent-foreground: oklch(0.98 0 0);
+  --destructive: oklch(0.2 0 0);
+  --destructive-foreground: oklch(0.98 0 0);
+  --border: oklch(0.8 0 0);
+  --input: oklch(0.95 0 0);
+  --ring: oklch(0.2 0 0 / 0.5);
+  --chart-1: oklch(0.25 0 0);
+  --chart-2: oklch(0.35 0 0);
+  --chart-3: oklch(0.45 0 0);
+  --chart-4: oklch(0.55 0 0);
+  --chart-5: oklch(0.65 0 0);
+  --sidebar: oklch(0.9 0 0);
+  --sidebar-foreground: oklch(0.15 0 0);
+  --sidebar-primary: oklch(0.2 0 0);
+  --sidebar-primary-foreground: oklch(0.98 0 0);
+  --sidebar-accent: oklch(0.85 0 0);
+  --sidebar-accent-foreground: oklch(0.15 0 0);
+  --sidebar-border: oklch(0.75 0 0);
+  --sidebar-ring: oklch(0.2 0 0 / 0.5);
+}
+
+/* Background theme classes */
+.blue {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+}
+
+.pink {
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%) !important;
+}
+
+.green {
+  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%) !important;
 }

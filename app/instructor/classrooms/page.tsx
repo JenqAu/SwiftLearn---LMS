@@ -23,7 +23,7 @@ function InstructorClassroomsContent() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex">
+    <div className="min-h-screen flex">
       <InstructorSidebar activeTab={activeTab} onTabChange={setActiveTab} />
 
       <div className="flex-1">
