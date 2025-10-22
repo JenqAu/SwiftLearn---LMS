@@ -113,14 +113,6 @@ function InstructorDashboardContent() {
               </CardContent>
             </Card>
           )}
-          {activeTab === "settings" && (
-            <Card>
-              <CardContent className="py-8 text-center">
-                <Settings className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                <p className="text-muted-foreground">Settings feature coming soon...</p>
-              </CardContent>
-            </Card>
-          )}
         </div>
       </div>
     </div>
