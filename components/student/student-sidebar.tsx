@@ -13,7 +13,7 @@ interface StudentSidebarProps {
 
 const sidebarItems = [
   { id: "my-courses", label: "My Courses", icon: BookOpen },
-  { id: "my-lessons", label: "My Lessons", icon: FileText },
+  // { id: "my-lessons", label: "My Lessons", icon: FileText },
   { id: "my-classrooms", label: "My Classrooms", icon: MapPin },
   { id: "student", label: "Student", icon: UsersRound },
   { id: "report", label: "Report", icon: BarChart3 },
