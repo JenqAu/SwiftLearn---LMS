@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import { useSearchParams } from "next/navigation"
 import { MyCourses } from "@/components/instructor/my-courses"
 import { MyClassrooms } from "@/components/instructor/my-classrooms"
 import { MyLessons } from "@/components/instructor/my-lessons"
@@ -8,10 +9,20 @@ import { RouteGuard } from "@/components/auth/route-guard"
 import { InstructorSidebar } from "@/components/instructor/instructor-sidebar"
 import { useAuth } from "@/lib/auth-context"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { Card, CardContent } from "@/components/ui/card"
+import { BarChart3, Settings } from "lucide-react"
 
 function InstructorDashboardContent() {
   const { user } = useAuth()
+  const searchParams = useSearchParams()
   const [activeTab, setActiveTab] = useState("my-courses")
+
+  useEffect(() => {
+    const tab = searchParams?.get("tab")
+    if (tab && ["my-courses", "my-lessons", "my-classrooms", "report", "settings"].includes(tab)) {
+      setActiveTab(tab)
+    }
+  }, [searchParams])
 
   return (
     <div className="min-h-screen bg-background">
@@ -40,6 +51,22 @@ function InstructorDashboardContent() {
           {activeTab === "my-courses" && <MyCourses />}
           {activeTab === "my-lessons" && <MyLessons />}
           {activeTab === "my-classrooms" && <MyClassrooms />}
+          {activeTab === "report" && (
+            <Card>
+              <CardContent className="py-8 text-center">
+                <BarChart3 className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                <p className="text-muted-foreground">Reports feature coming soon...</p>
+              </CardContent>
+            </Card>
+          )}
+          {activeTab === "settings" && (
+            <Card>
+              <CardContent className="py-8 text-center">
+                <Settings className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                <p className="text-muted-foreground">Settings feature coming soon...</p>
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
     </div>

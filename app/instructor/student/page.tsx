@@ -45,28 +45,34 @@ function InstructorStudentsContent() {
         const allCourses = await coursesRes.json()
 
         // Build student data with their enrolled courses
-        const studentsWithProgress = allStudents.map((student: any) => {
-          const enrolledCourses = allCourses
-            .filter((course: any) => course.studentsEnrolled?.includes(student.id))
-            .map((course: any) => ({
-              id: course.id,
-              title: course.title,
-              totalCredit: course.totalCredit || 0,
-              totalLessons: course.lessons?.length || 0,
-              completedLessons: 0, // This would come from lesson enrollment tracking
-              progress: 0 // Calculate based on completed lessons
-            }))
+        const studentsWithProgress = allStudents
+          .filter((student: any) => student.id) // Filter out students without IDs
+          .filter((student: any, index: number, array: any[]) => 
+            array.findIndex(s => s.id === student.id) === index // Remove duplicates
+          )
+          .map((student: any) => {
+            const enrolledCourses = allCourses
+              .filter((course: any) => course.studentsEnrolled?.includes(student.id))
+              .map((course: any) => ({
+                id: course.id,
+                title: course.title,
+                totalCredit: course.totalCredit || 0,
+                totalLessons: course.lessons?.length || 0,
+                completedLessons: 0, // This would come from lesson enrollment tracking
+                progress: 0 // Calculate based on completed lessons
+              }))
 
-          return {
-            id: student.id,
-            email: student.email,
-            firstName: student.firstName,
-            lastName: student.lastName,
-            title: student.title,
-            enrolledCourses
-          }
-        })
+            return {
+              id: student.id,
+              email: student.email,
+              firstName: student.firstName,
+              lastName: student.lastName,
+              title: student.title,
+              enrolledCourses
+            }
+          })
 
+        console.log(`Loaded ${studentsWithProgress.length} students`)
         setStudents(studentsWithProgress)
       } catch (error) {
         console.error('Failed to fetch students:', error)

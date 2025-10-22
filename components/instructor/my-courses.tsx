@@ -50,9 +50,10 @@ export function MyCourses() {
           try {
             const lessonsRes = await fetch(`/api/lessons?courseId=${course.id}`)
             const lessons = await lessonsRes.json()
-            const totalCredit = lessons
-              .filter((lesson: any) => lesson.status === "published")
+            const publishedLessons = lessons.filter((lesson: any) => lesson.status === "published")
+            const totalCredit = publishedLessons
               .reduce((sum: number, lesson: any) => sum + (lesson.credits || 0), 0)
+            const publishedLessonsCount = publishedLessons.length
             
             // Update the course in the database if credits don't match
             if (course.totalCredit !== totalCredit) {
@@ -63,7 +64,7 @@ export function MyCourses() {
               })
             }
             
-            return { ...course, totalCredit }
+            return { ...course, totalCredit, publishedLessonsCount }
           } catch (error) {
             console.error(`Error calculating credits for course ${course.id}:`, error)
             return course
@@ -208,7 +209,7 @@ export function MyCourses() {
       // Add the new course to the current courses list
       setCourses(prev => {
         console.log('Adding course to list. Previous:', prev)
-        return [...prev, newCourse]
+        return [...prev, { ...newCourse, publishedLessonsCount: 0 }]
       })
       
       setIsCreateModalOpen(false)
@@ -261,7 +262,23 @@ export function MyCourses() {
         : user?.email || ""
       if (directorParam) {
         const updatedCourses = await fetch(`/api/instructor-courses?director=${encodeURIComponent(directorParam)}`).then(res => res.json())
-        setCourses(updatedCourses)
+        
+        // Recalculate published lessons count for updated courses
+        const coursesWithPublishedCount = await Promise.all(
+          updatedCourses.map(async (course: any) => {
+            try {
+              const lessonsRes = await fetch(`/api/lessons?courseId=${course.id}`)
+              const lessons = await lessonsRes.json()
+              const publishedLessonsCount = lessons.filter((lesson: any) => lesson.status === "published").length
+              return { ...course, publishedLessonsCount }
+            } catch (error) {
+              console.error(`Error calculating published lessons for course ${course.id}:`, error)
+              return course
+            }
+          })
+        )
+        
+        setCourses(coursesWithPublishedCount)
       }
       
       setIsEditModalOpen(false)
@@ -345,7 +362,7 @@ export function MyCourses() {
                   </div>
                   <div className="flex items-center gap-1 bg-muted px-2 py-1 rounded">
                     <BookOpen className="w-4 h-4 text-primary" />
-                    <span>{course.lessons?.length || 0} Lessons</span>
+                    <span>{course.publishedLessonsCount || 0} Published Lessons</span>
                   </div>
                   {course.duration && (
                     <div className="flex items-center gap-1 bg-muted px-2 py-1 rounded">

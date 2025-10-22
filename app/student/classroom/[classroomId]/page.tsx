@@ -312,25 +312,86 @@ function StudentClassroomDetailContent() {
                       
                       {/* Show scheduling information */}
                       {lesson.allocations && lesson.allocations.length > 0 && (
-                        <div className="mt-4 p-3 bg-primary/5 rounded-lg border border-primary/20">
-                          <div className="text-sm font-semibold text-primary mb-2">Scheduled Sessions:</div>
-                          <div className="space-y-1">
-                            {lesson.allocations.map((allocation: any, index: number) => {
-                              const startTime = new Date(allocation.startTime)
-                              const endTime = new Date(allocation.endTime)
-                              const dayOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][startTime.getDay()]
-                              
-                              return (
-                                <div key={index} className="text-sm bg-white/50 rounded px-2 py-1">
-                                  <div className="font-medium">{dayOfWeek}</div>
-                                  <div className="text-muted-foreground">
-                                    {startTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} - {endTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
-                                    ({Math.round(allocation.duration / 60)}h {allocation.duration % 60}m)
-                                  </div>
+                        <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg space-y-3">
+                          <div className="text-sm font-medium text-blue-900 mb-2">Enrolled Schedule</div>
+                          
+                          {lesson.allocations.map((allocation: any, index: number) => {
+                            const startTime = new Date(allocation.startTime)
+                            const endTime = new Date(allocation.endTime)
+                            
+                            // Get enrollment count for this specific timeslot
+                            const enrollmentCount = allocation.currentEnrollments || 1 // Default to 1 if not available
+                            const maxCapacity = classroom.capacity || 30
+                            
+                            return (
+                              <div key={index} className="bg-white p-3 rounded border border-blue-100 space-y-2">
+                                {/* Classroom */}
+                                <div className="flex items-center gap-2 text-sm">
+                                  <span className="text-blue-700">📍</span>
+                                  <span className="text-blue-700 font-medium">Classroom:</span>
+                                  <span className="text-blue-800">{classroom.name}</span>
                                 </div>
-                              )
-                            })}
-                          </div>
+
+                                {/* Location */}
+                                <div className="flex items-center gap-2 text-sm">
+                                  <span className="text-blue-700">🏫</span>
+                                  <span className="text-blue-700 font-medium">Location:</span>
+                                  <span className="text-blue-800">
+                                    {classroom.type === "Online"
+                                      ? (classroom.link || "Online Classroom")
+                                      : (classroom.location || "Physical Classroom")
+                                    }
+                                  </span>
+                                </div>
+
+                                {/* Start Date */}
+                                <div className="flex items-center gap-2 text-sm">
+                                  <span className="text-blue-700">📅</span>
+                                  <span className="text-blue-700 font-medium">Start Date:</span>
+                                  <span className="text-blue-800">
+                                    {startTime.toLocaleDateString('en-US', {
+                                      year: 'numeric',
+                                      month: 'short', 
+                                      day: 'numeric'
+                                    })}
+                                  </span>
+                                </div>
+
+                                {/* Duration */}
+                                <div className="flex items-center gap-2 text-sm">
+                                  <span className="text-blue-700">⏱</span>
+                                  <span className="text-blue-700 font-medium">Duration:</span>
+                                  <span className="text-blue-800">{allocation.durationWeeks || 2} weeks</span>
+                                </div>
+
+                                {/* Time */}
+                                <div className="flex items-center gap-2 text-sm">
+                                  <span className="text-blue-700">🕓</span>
+                                  <span className="text-blue-700 font-medium">Time:</span>
+                                  <span className="text-blue-800">
+                                    {startTime.toLocaleTimeString('en-US', {
+                                      hour: 'numeric',
+                                      minute: '2-digit',
+                                      hour12: true
+                                    })} - {endTime.toLocaleTimeString('en-US', {
+                                      hour: 'numeric',
+                                      minute: '2-digit',
+                                      hour12: true
+                                    })}
+                                  </span>
+                                </div>
+
+                                {/* Enrolled Count */}
+                                <div className="flex items-center gap-2 text-sm">
+                                  <span className="text-blue-700">👥</span>
+                                  <span className="text-blue-700 font-medium">Enrolled:</span>
+                                  <span className={`text-blue-800 ${enrollmentCount >= maxCapacity ? 'text-red-600 font-medium' : ''}`}>
+                                    {enrollmentCount} / {maxCapacity} students
+                                  </span>
+                                </div>
+                              </div>
+                            )
+                          })}
                         </div>
                       )}
                     </CardContent>
