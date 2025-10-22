@@ -35,6 +35,32 @@ export function MyCourses() {
     return instructor ? `${instructor.firstName} ${instructor.lastName}` : instructorId
   }
 
+  // Helper function to get theme-aware colors for publish status
+  const getPublishStatusColor = (status: string) => {
+    // Check if accessible theme is active
+    const isAccessible = document.body.classList.contains('theme-accessible')
+
+    if (isAccessible) {
+      // Use monochrome colors for accessibility
+      switch (status) {
+        case "published":
+          return "bg-gray-800 text-white border-gray-800"
+        case "draft":
+        default:
+          return "bg-gray-600 text-white border-gray-600"
+      }
+    }
+
+    // Default theme colors
+    switch (status) {
+      case "published":
+        return "bg-blue-100 text-blue-800 border-blue-200"
+      case "draft":
+      default:
+        return "bg-gray-100 text-gray-800 border-gray-200"
+    }
+  }
+
   // Function to refresh courses data and calculate total credits from published lessons
   const refreshCourses = async () => {
     const director =
@@ -341,7 +367,7 @@ export function MyCourses() {
                     <Badge variant="secondary" className="ml-auto">{course.status}</Badge>
                   )}
                   <Badge 
-                    className={course.publishStatus === "published" ? "bg-blue-100 text-blue-800" : "bg-gray-100 text-gray-800"}
+                    className={course.publishStatus === "published" ? getPublishStatusColor("published") : getPublishStatusColor("draft")}
                   >
                     {course.publishStatus || "draft"}
                   </Badge>

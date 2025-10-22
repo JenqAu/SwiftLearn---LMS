@@ -23,6 +23,19 @@ function StudentInfoContent() {
 
   // Generate a consistent color based on user email for profile picture background
   const getAvatarColor = () => {
+    // Check if accessible theme is active
+    const isAccessible = document.body.classList.contains('theme-accessible')
+    
+    if (isAccessible) {
+      // Use monochrome colors for accessibility
+      if (!user?.email) return "#6b7280" // gray-500
+      const hash = user.email.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
+      const grayValues = [107, 115, 156, 209, 229] // Different shades of gray
+      const index = hash % grayValues.length
+      return `rgb(${grayValues[index]}, ${grayValues[index]}, ${grayValues[index]})`
+    }
+    
+    // Default colorful theme
     if (!user?.email) return "hsl(200, 70%, 50%)"
     const hash = user.email.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
     const hue = hash % 360
@@ -30,7 +43,7 @@ function StudentInfoContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background to-muted flex">
+    <div className="min-h-screen flex">
       <StudentSidebar activeTab={activeTab} onTabChange={setActiveTab} />
 
       <div className="flex-1">
