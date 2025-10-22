@@ -17,7 +17,7 @@ const sidebarItems = [
   { id: "my-classrooms", label: "My Classrooms", icon: MapPin },
   { id: "student", label: "Student", icon: UsersRound },
   { id: "report", label: "Report", icon: BarChart3 },
-  { id: "profile", label: "Profile", icon: User },
+  // { id: "profile", label: "Profile", icon: User },
   { id: "settings", label: "Settings", icon: Settings },
 ]
 

@@ -1,6 +1,6 @@
 "use client"
 
-import { Card, CardContent, CardDescription, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
@@ -26,7 +26,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { useSearchParams } from "next/navigation"
 
 function StudentReports() {
   const { enrolledCourses } = useEnrollment()
@@ -230,10 +229,56 @@ function StudentReports() {
   )
 }
 
+function StudentSettings() {
+  const { backgroundTheme, setBackgroundTheme } = useTheme()
+  const [selectedBackground, setSelectedBackground] = useState(backgroundTheme)
+
+  const handleBackgroundChange = (value: "default" | "pokemon" | "nature" | "taylor" | "accessible") => {
+    setSelectedBackground(value)
+    setBackgroundTheme(value)
+  }
+
+  return (
+    <div className="p-6">
+      <h2 className="font-heading text-2xl font-bold text-foreground mb-8">Student Settings</h2>
+      <Card>
+        <CardHeader>
+          <CardTitle>Background Theme</CardTitle>
+          <CardDescription>Choose a background for your dashboard. Background themes only apply in light mode.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <RadioGroup value={selectedBackground} onValueChange={handleBackgroundChange}>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="default" id="default" />
+              <Label htmlFor="default">Default</Label>
+            </div>
+            {/* Removed generic color themes; keeping curated backgrounds and accessible option */}
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="pokemon" id="pokemon" />
+              <Label htmlFor="pokemon">Pokemon</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="nature" id="nature" />
+              <Label htmlFor="nature">Nature</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="taylor" id="taylor" />
+              <Label htmlFor="taylor">Taylor Swift</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="accessible" id="accessible" />
+              <Label htmlFor="accessible">Colourblind</Label>
+            </div>
+          </RadioGroup>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
 function StudentDashboardContent() {
   const { user } = useAuth()
   const { enrolledCourses, enrollInCourses } = useEnrollment()
-  const searchParams = useSearchParams()
   const [courses, setCourses] = useState<any[]>([])
   const [unenrolling, setUnenrolling] = useState<string | null>(null)
   const searchParams = useSearchParams()
@@ -246,7 +291,6 @@ function StudentDashboardContent() {
   }, [searchParams])
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false)
   const [courseToUnenroll, setCourseToUnenroll] = useState<{ id: string; title: string } | null>(null)
-  const [unenrolling, setUnenrolling] = useState<string | null>(null)
 
   // Get initial tab from URL search params
   const initialTab = searchParams?.get('tab') || 'my-courses'
@@ -304,53 +348,6 @@ function StudentDashboardContent() {
     }
   }
 
-  const Settings = () => {
-    const { backgroundTheme, setBackgroundTheme } = useTheme()
-    const [selectedBackground, setSelectedBackground] = useState(backgroundTheme)
-
-    const handleBackgroundChange = (value: "default" | "pokemon" | "nature" | "taylor" | "accessible") => {
-      setSelectedBackground(value)
-      setBackgroundTheme(value)
-    }
-
-    return (
-      <div className="p-6">
-        <h2 className="font-heading text-2xl font-bold text-foreground mb-8">Student Settings</h2>
-        <Card>
-          <CardHeader>
-            <CardTitle>Background Theme</CardTitle>
-            <CardDescription>Choose a background for your dashboard. Background themes only apply in light mode.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <RadioGroup value={selectedBackground} onValueChange={handleBackgroundChange}>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="default" id="default" />
-                <Label htmlFor="default">Default</Label>
-              </div>
-              {/* Removed generic color themes; keeping curated backgrounds and accessible option */}
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="pokemon" id="pokemon" />
-                <Label htmlFor="pokemon">Pokemon</Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="nature" id="nature" />
-                <Label htmlFor="nature">Nature</Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="taylor" id="taylor" />
-                <Label htmlFor="taylor">Taylor Swift</Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="accessible" id="accessible" />
-                <Label htmlFor="accessible">Colourblind</Label>
-              </div>
-            </RadioGroup>
-          </CardContent>
-        </Card>
-      </div>
-    )
-  }
-
   const handleCancelUnenroll = () => {
     setConfirmDialogOpen(false)
     setCourseToUnenroll(null)
@@ -363,33 +360,38 @@ function StudentDashboardContent() {
     setConfirmDialogOpen(true)
   }
 
+  let headerTitle = `Welcome Back, ${user?.firstName || "Student"}!`
+  if (activeTab === "report") {
+    headerTitle = "My Reports"
+  } else if (activeTab === "settings") {
+    headerTitle = "Student Settings"
+  }
+
+  let headerSubtitle = "Continue your learning journey with SwiftLearn"
+  if (activeTab === "report") {
+    headerSubtitle = "Track your academic progress and upcoming assignments"
+  } else if (activeTab === "settings") {
+    headerSubtitle = "Personalise your dashboard experience"
+  }
+
   return (
     <div className="min-h-screen flex">
       <StudentSidebar activeTab={activeTab} onTabChange={setActiveTab} />
 
       <div className="flex-1">
         <div className="container mx-auto px-4 py-8">
-          {/* Header */}
           <div className="mb-8 flex items-center justify-between">
             <div>
-              <h1 className="font-heading text-4xl font-bold text-foreground mb-2">
-                {activeTab === "report" ? "My Reports" : "Welcome Back, " + (user?.firstName || "Student") + "!"}
-              </h1>
-              <p className="text-lg text-muted-foreground">
-                {activeTab === "report" 
-                  ? "Track your academic progress and upcoming assignments" 
-                  : "Continue your learning journey with SwiftLearn"
-                }
-              </p>
+              <h1 className="font-heading text-4xl font-bold text-foreground mb-2">{headerTitle}</h1>
+              <p className="text-lg text-muted-foreground">{headerSubtitle}</p>
             </div>
 
-            {/* Toggle aligned right */}
             <ThemeToggle />
           </div>
 
-          {activeTab === "report" ? (
-            <StudentReports />
-          ) : (
+          {activeTab === "report" && <StudentReports />}
+
+          {activeTab === "my-courses" && (
             <>
               <div className="mb-8">
                 <Link href="/student/enrollment">
@@ -400,8 +402,6 @@ function StudentDashboardContent() {
                 </Link>
               </div>
 
-          {/* Content - My Courses or Settings */}
-          {activeTab === "my-courses" ? (
             <Card>
               <CardHeader>
                 <CardTitle className="font-heading flex items-center gap-2">
@@ -457,11 +457,10 @@ function StudentDashboardContent() {
                 )}
               </CardContent>
             </Card>
-          ) : activeTab === "settings" ? (
-            <Settings />
-          ) : null}
             </>
           )}
+
+          {activeTab === "settings" && <StudentSettings />}
 
         </div>
 
