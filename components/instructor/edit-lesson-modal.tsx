@@ -86,6 +86,8 @@ export function EditLessonModal({
       setStatus(lesson.status || "draft")
       setCredits(lesson.credits || "")
       setSelectedCourseId(lesson.courseId || "")
+      // Reset classroom allocations when lesson changes
+      setClassroomAllocations([])
     }
   }, [lesson, isOpen])
 
@@ -187,6 +189,8 @@ export function EditLessonModal({
     setSelectedCourseId("")
     setCreditError("")
     setClassroomAllocations([])
+    setDuplicateSchedules(new Set())
+    setConflictingSchedules(new Set())
   }
 
   // Calculate course credits info (excluding current lesson for edit)
@@ -374,7 +378,7 @@ export function EditLessonModal({
       designer: selectedDesigner || designer,
       status,
       assignmentList,
-      courseId: lesson?.courseId, // Preserve the original courseId
+      courseId: selectedCourseId === "unassigned" ? undefined : selectedCourseId || undefined,
       credits: credits === "" ? undefined : credits,
       classroomAllocations: classroomAllocations.map(alloc => {
         if (!alloc.classroomId || !alloc.startDate || !alloc.startTime || !alloc.endTime) {
