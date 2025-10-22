@@ -152,12 +152,12 @@ export default function LoginPage() {
               </div>
             )}
 
-            <div className="mt-4 text-xs text-muted-foreground space-y-1 text-center">
+            {/* <div className="mt-4 text-xs text-muted-foreground space-y-1 text-center">
               <p>Demo accounts:</p>
               <p>Admin: admin@swiftlearn.edu</p>
               <p>Instructor: instructor@swiftlearn.edu</p>
               <p>Student: student@example.com</p>
-            </div>
+            </div> */}
           </CardContent>
         </Card>
       </div>
