@@ -3,6 +3,7 @@ import { connectToDatabase } from "@/lib/mongodb"
 import StudentLessonEnrollment from "@/models/StudentLessonEnrollment"
 import Lesson from "@/models/Lesson"
 import Classroom from "@/models/Classroom"
+import LessonClassroom from "@/models/LessonClassroom"
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   await connectToDatabase()
@@ -23,6 +24,23 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         enrollments.map(async (enrollment) => {
           if (enrollment.classroomId) {
             const classroom = await Classroom.findOne({ id: enrollment.classroomId })
+            
+            // Get lesson classroom details for duration and enrollment count
+            const lessonClassroom = await LessonClassroom.findOne({
+              lessonId: enrollment.lessonId,
+              classroomId: enrollment.classroomId,
+              startTime: enrollment.startTime
+            })
+            
+            // Count total enrollments for this timeslot
+            const totalEnrollments = await StudentLessonEnrollment.countDocuments({
+              lessonId: enrollment.lessonId,
+              classroomId: enrollment.classroomId,
+              startTime: enrollment.startTime
+            })
+            
+            const capacity = classroom?.capacity || (classroom?.type === "Online" ? 100 : 30)
+            
             return {
               ...enrollment.toObject(),
               classroomDetails: classroom ? {
@@ -30,6 +48,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                 type: classroom.type,
                 location: classroom.location,
                 link: classroom.link
+              } : null,
+              scheduleDetails: lessonClassroom ? {
+                startDate: lessonClassroom.startTime,
+                durationWeeks: lessonClassroom.durationWeeks || 2,
+                enrolledCount: totalEnrollments,
+                maxCapacity: capacity
               } : null
             }
           }
