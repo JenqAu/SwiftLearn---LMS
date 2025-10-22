@@ -239,7 +239,17 @@ export function MyLessons() {
         setIsEditModalOpen(false)
         setEditingLesson(null)
       } else {
-        console.error("Failed to update lesson")
+        // Try to get error details from response
+        let errorMessage = "Failed to update lesson"
+        try {
+          const errorData = await res.json()
+          errorMessage = errorData.error || errorMessage
+        } catch (e) {
+          // If we can't parse the error response, use the status text
+          errorMessage = `Failed to update lesson: ${res.status} ${res.statusText}`
+        }
+        console.error("Failed to update lesson:", errorMessage)
+        alert(errorMessage)
       }
     } catch (error) {
       console.error("Error updating lesson:", error)
