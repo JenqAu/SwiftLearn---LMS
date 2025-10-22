@@ -41,7 +41,9 @@ export function InstructorSidebar({ activeTab, onTabChange }: InstructorSidebarP
   }
 
   const handleNavigation = (tabId: string) => {
-    // Handle navigation for different tabs
+    onTabChange(tabId)
+    
+    // Navigate to the appropriate page
     switch (tabId) {
       case "my-courses":
         router.push("/instructor/dashboard?tab=my-courses")

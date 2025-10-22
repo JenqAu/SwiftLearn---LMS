@@ -1,30 +1,29 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useParams } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { useAuth } from "@/lib/auth-context"
-import { BookOpen, FileText, Clock, Award, X, ArrowLeft, Users, Layers, CheckCircle, MapPin, Globe, Calendar } from "lucide-react"
-import { useRouter } from "next/navigation"
+import { useEnrollment } from "@/lib/enrollment-context"
+import { BookOpen, FileText, Clock, Award, X, ArrowLeft, Layers, CheckCircle, MapPin } from "lucide-react"
 import { LessonTimeslotSelector } from "@/components/student/lesson-timeslot-selector"
 
 export default function StudentCoursePage() {
   const params = useParams()
   const router = useRouter()
   const { user } = useAuth()
+  const { refreshEnrolledCourses } = useEnrollment()
   const [lessons, setLessons] = useState<any[]>([])
   const [enrolledLessons, setEnrolledLessons] = useState<any[]>([])
   const [selectedLessons, setSelectedLessons] = useState<string[]>([])
-  const [isLoading, setIsLoading] = useState(false)
   const [isEnrolledInCourse, setIsEnrolledInCourse] = useState(false)
   const [unenrollingLesson, setUnenrollingLesson] = useState<string | null>(null)
-  const [enrollmentError, setEnrollmentError] = useState<string | null>(null)
   const [completingLesson, setCompletingLesson] = useState<string | null>(null)
   const [timeslotSelectorOpen, setTimeslotSelectorOpen] = useState(false)
-  const [selectedLessonForTimeslot, setSelectedLessonForTimeslot] = useState<{id: string, title: string} | null>(null)
+  const [selectedLessonForTimeslot, setSelectedLessonForTimeslot] = useState<{ id: string; title: string } | null>(null)
   const courseId = params?.courseId as string
 
   useEffect(() => {
@@ -126,10 +125,13 @@ export default function StudentCoursePage() {
         }),
       })
       if (res.ok) {
-        // Refresh enrolled lessons
+        // Refresh enrolled lessons for this course
         fetch(`/api/student-lesson-enrollments?studentId=${user?.id}&courseId=${courseId}`)
           .then(res => res.json())
           .then(setEnrolledLessons)
+
+        // Refresh enrolled courses data for dashboard/reports
+        await refreshEnrolledCourses()
       }
     } catch (error) {
       console.error('Failed to complete lesson', error)
@@ -194,23 +196,7 @@ export default function StudentCoursePage() {
         </div>
       )}
 
-      {!isEnrolledInCourse ? (
-        <Card className="max-w-2xl mx-auto text-center p-8 border-dashed">
-          <CardContent>
-            <BookOpen className="w-16 h-16 mx-auto mb-4 text-muted-foreground" />
-            <h3 className="text-xl font-semibold mb-2">Not Enrolled Yet</h3>
-            <p className="text-muted-foreground mb-6">
-              You need to enroll in this course first before you can access the lessons.
-            </p>
-            <Button onClick={() => router.push('/student/enrollment')} className="mr-4">
-              Browse Courses
-            </Button>
-            <Button variant="outline" onClick={() => router.push('/student/dashboard')}>
-              Back to Dashboard
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
+      {isEnrolledInCourse ? (
         <>
           {/* Lessons Header */}
           <div className="flex items-center justify-between mb-6">
@@ -230,18 +216,23 @@ export default function StudentCoursePage() {
               const enrollment = enrolledLessons.find((e: any) => e.lessonId === lesson.id)
               const prerequisiteStatus = getPrerequisiteStatus(lesson)
               const canEnroll = !isEnrolled && prerequisiteStatus.isMet
+              const cardAppearance = (() => {
+                if (isEnrolled) {
+                  return "ring-2 ring-green-500 bg-green-50"
+                }
+                if (isSelected) {
+                  return "ring-2 ring-primary bg-primary/5"
+                }
+                if (canEnroll) {
+                  return "hover:ring-1 hover:ring-border"
+                }
+                return "opacity-60 cursor-not-allowed"
+              })()
+              const prerequisiteSuffix = prerequisiteStatus.unmetPrerequisites.length === 1 ? "" : "s"
               return (
                 <Card
                   key={lesson.id}
-                  className={`cursor-pointer transition-all duration-200 hover:shadow-lg ${
-                    isEnrolled
-                      ? "ring-2 ring-green-500 bg-green-50"
-                      : isSelected
-                      ? "ring-2 ring-primary bg-primary/5"
-                      : canEnroll
-                      ? "hover:ring-1 hover:ring-border"
-                      : "opacity-60 cursor-not-allowed"
-                  }`}
+                  className={`cursor-pointer transition-all duration-200 hover:shadow-lg ${cardAppearance}`}
                   onClick={() => isEnrolledInCourse && canEnroll && handleLessonToggle(lesson.id, lesson.title)}
                 >
                   <CardHeader>
@@ -277,7 +268,7 @@ export default function StudentCoursePage() {
                       </Badge>
                     </div>
                     {/* Show classroom information if enrolled with timeslot */}
-                    {isEnrolled && enrollment && enrollment.classroomId && enrollment.startTime && enrollment.endTime && (
+                    {isEnrolled && enrollment?.classroomId && enrollment?.startTime && enrollment?.endTime && (
                       <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg space-y-2">
                         <div className="text-sm font-medium text-blue-900 mb-2">Enrolled Schedule</div>
                         
@@ -410,7 +401,7 @@ export default function StudentCoursePage() {
                           <span>Prerequisites required</span>
                         </div>
                         <div className="text-xs text-yellow-700 mt-1">
-                          Complete the following lesson{prerequisiteStatus.unmetPrerequisites.length !== 1 ? 's' : ''} first:
+                          Complete the following lesson{prerequisiteSuffix} first:
                         </div>
                         <div className="text-xs text-yellow-700 mt-1 space-y-1">
                           {prerequisiteStatus.unmetPrerequisites.map((prereqId: string) => (
@@ -463,6 +454,22 @@ export default function StudentCoursePage() {
             </Card>
           )}
         </>
+      ) : (
+        <Card className="max-w-2xl mx-auto text-center p-8 border-dashed">
+          <CardContent>
+            <BookOpen className="w-16 h-16 mx-auto mb-4 text-muted-foreground" />
+            <h3 className="text-xl font-semibold mb-2">Not Enrolled Yet</h3>
+            <p className="text-muted-foreground mb-6">
+              You need to enroll in this course first before you can access the lessons.
+            </p>
+            <Button onClick={() => router.push('/student/enrollment')} className="mr-4">
+              Browse Courses
+            </Button>
+            <Button variant="outline" onClick={() => router.push('/student/dashboard')}>
+              Back to Dashboard
+            </Button>
+          </CardContent>
+        </Card>
       )}
 
       {/* Timeslot Selector */}
