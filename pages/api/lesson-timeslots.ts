@@ -95,6 +95,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           startTime: timeslot.startTime,
           endTime: timeslot.endTime,
           duration: timeslot.duration,
+          durationWeeks: timeslot.durationWeeks || 2,
           capacity: capacity,
           currentEnrollments: currentEnrollments,
           remainingCapacity: Math.max(0, remainingCapacity),

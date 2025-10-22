@@ -45,28 +45,34 @@ function InstructorStudentsContent() {
         const allCourses = await coursesRes.json()
 
         // Build student data with their enrolled courses
-        const studentsWithProgress = allStudents.map((student: any) => {
-          const enrolledCourses = allCourses
-            .filter((course: any) => course.studentsEnrolled?.includes(student.id))
-            .map((course: any) => ({
-              id: course.id,
-              title: course.title,
-              totalCredit: course.totalCredit || 0,
-              totalLessons: course.lessons?.length || 0,
-              completedLessons: 0, // This would come from lesson enrollment tracking
-              progress: 0 // Calculate based on completed lessons
-            }))
+        const studentsWithProgress = allStudents
+          .filter((student: any) => student.id) // Filter out students without IDs
+          .filter((student: any, index: number, array: any[]) => 
+            array.findIndex(s => s.id === student.id) === index // Remove duplicates
+          )
+          .map((student: any) => {
+            const enrolledCourses = allCourses
+              .filter((course: any) => course.studentsEnrolled?.includes(student.id))
+              .map((course: any) => ({
+                id: course.id,
+                title: course.title,
+                totalCredit: course.totalCredit || 0,
+                totalLessons: course.lessons?.length || 0,
+                completedLessons: 0, // This would come from lesson enrollment tracking
+                progress: 0 // Calculate based on completed lessons
+              }))
 
-          return {
-            id: student.id,
-            email: student.email,
-            firstName: student.firstName,
-            lastName: student.lastName,
-            title: student.title,
-            enrolledCourses
-          }
-        })
+            return {
+              id: student.id,
+              email: student.email,
+              firstName: student.firstName,
+              lastName: student.lastName,
+              title: student.title,
+              enrolledCourses
+            }
+          })
 
+        console.log(`Loaded ${studentsWithProgress.length} students`)
         setStudents(studentsWithProgress)
       } catch (error) {
         console.error('Failed to fetch students:', error)
@@ -86,6 +92,15 @@ function InstructorStudentsContent() {
   }
 
   const getAvatarColor = (email: string) => {
+    const isAccessible = document.body.classList.contains('theme-accessible')
+    
+    if (isAccessible) {
+      const hash = email.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
+      const grayValues = [107, 115, 156]
+      const index = hash % grayValues.length
+      return `rgb(${grayValues[index]}, ${grayValues[index]}, ${grayValues[index]})`
+    }
+    
     const hash = email.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
     const hue = hash % 360
     return `hsl(${hue}, 70%, 50%)`

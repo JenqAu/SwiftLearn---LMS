@@ -6,6 +6,7 @@ const LessonClassroomSchema = new mongoose.Schema({
   startTime: { type: Date, required: true },
   endTime: { type: Date, required: true },
   duration: { type: Number, required: true }, // Duration in minutes, auto-calculated
+  durationWeeks: { type: Number, default: 2 }, // Duration in weeks (2, 3, or 4)
 }, { timestamps: true })
 
 // Compound index to ensure uniqueness of lesson-classroom-time pairs

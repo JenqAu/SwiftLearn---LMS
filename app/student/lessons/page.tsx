@@ -67,9 +67,12 @@ function StudentLessonsContent() {
       // Get lesson details
       const lessonsRes = await fetch(`/api/lessons?ids=${lessonIds.join(',')}`)
       const lessonsData = await lessonsRes.json()
+      
+      // Filter to only show published lessons
+      const publishedLessons = lessonsData.filter((lesson: any) => lesson.status === "published")
 
       // Get course information for each lesson
-      const courseIds = [...new Set(lessonsData.map((lesson: any) => lesson.courseId))]
+      const courseIds = [...new Set(publishedLessons.map((lesson: any) => lesson.courseId))]
       const coursesRes = await fetch(`/api/courses?ids=${courseIds.join(',')}`)
       const coursesData = await coursesRes.json()
 
@@ -80,7 +83,7 @@ function StudentLessonsContent() {
       }, {})
 
       // Combine lesson data with enrollment data and course info
-      const enrichedLessons = lessonsData.map((lesson: any) => {
+      const enrichedLessons = publishedLessons.map((lesson: any) => {
         const enrollment = enrollments.find((e: any) => e.lessonId === lesson.id)
         const course = courseMap[lesson.courseId]
 
@@ -122,15 +125,33 @@ function StudentLessonsContent() {
   }
 
   const getStatusColor = (status: string) => {
+    // Check if accessible theme is active
+    const isAccessible = document.body.classList.contains('theme-accessible')
+
+    if (isAccessible) {
+      // Use monochrome colors for accessibility
+      switch (status) {
+        case "completed":
+          return "bg-gray-800 text-white border-gray-800"
+        case "enrolled":
+          return "bg-gray-600 text-white border-gray-600"
+        case "dropped":
+          return "bg-gray-900 text-white border-gray-900"
+        default:
+          return "bg-gray-500 text-white border-gray-500"
+      }
+    }
+
+    // Default theme colors
     switch (status) {
       case "completed":
-        return "bg-green-100 text-green-800 border-green-200"
+        return "bg-green-600 text-white border-green-600"
       case "enrolled":
-        return "bg-blue-100 text-blue-800 border-blue-200"
+        return "bg-blue-600 text-white border-blue-600"
       case "dropped":
-        return "bg-red-100 text-red-800 border-red-200"
+        return "bg-red-600 text-white border-red-600"
       default:
-        return "bg-gray-100 text-gray-800 border-gray-200"
+        return "bg-gray-600 text-white border-gray-600"
     }
   }
 
@@ -148,7 +169,7 @@ function StudentLessonsContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background to-muted flex">
+    <div className="min-h-screen flex">
       <StudentSidebar activeTab={activeTab} onTabChange={setActiveTab} />
 
       <div className="flex-1">
@@ -186,7 +207,7 @@ function StudentLessonsContent() {
               {lessons.map((lesson) => (
                 <Card
                   key={lesson.id}
-                  className="cursor-pointer transition-all duration-200 hover:shadow-lg ring-2 ring-green-500 bg-green-50"
+                  className="cursor-pointer transition-all duration-200 hover:shadow-lg"
                 >
                   <CardHeader>
                     <div className="flex items-start justify-between">
@@ -206,7 +227,7 @@ function StudentLessonsContent() {
                     </p>
                     {/* Show classroom information if enrolled with timeslot */}
                     {lesson.classroomId && lesson.startTime && lesson.endTime && (
-                      <div className="mt-2 flex items-center gap-2 text-sm text-blue-700">
+                      <div className="mt-2 flex items-center gap-2 text-sm text-primary">
                         <MapPin className="w-4 h-4" />
                         <span className="font-medium">
                           {lesson.classroomDetails?.type === "Online"
@@ -254,7 +275,7 @@ function StudentLessonsContent() {
                       <Progress value={lesson.progress} className="h-2" />
 
                       {lesson.progress === 100 ? (
-                        <div className="flex items-center gap-2 mt-2 text-green-600 text-sm">
+                        <div className={`flex items-center gap-2 mt-2 text-sm ${document.body.classList.contains('theme-accessible') ? 'text-gray-700' : 'text-green-400'}`}>
                           <CheckCircle className="w-4 h-4" />
                           Completed
                         </div>
@@ -269,7 +290,7 @@ function StudentLessonsContent() {
                     {/* Timeslot Information - only show if no classroom assigned */}
                     {!lesson.classroomId && (
                       <div className="border-t pt-3 mt-3">
-                        <div className="flex items-center gap-2 text-sm text-orange-600 mb-2">
+                        <div className={`flex items-center gap-2 text-sm mb-2 ${document.body.classList.contains('theme-accessible') ? 'text-gray-600' : 'text-orange-400'}`}>
                           <AlertCircle className="w-4 h-4" />
                           <span>No classroom timeslot selected</span>
                         </div>

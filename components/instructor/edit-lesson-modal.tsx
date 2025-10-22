@@ -61,11 +61,15 @@ export function EditLessonModal({
   const [classroomAllocations, setClassroomAllocations] = useState<Array<{
     id: string
     classroomId: string
-    dayOfWeek: string
+    startDate: string
+    durationWeeks: number
     startTime: string
     endTime: string
     duration: number
   }>>([])
+  const [duplicateSchedules, setDuplicateSchedules] = useState<Set<number>>(new Set())
+  const [conflictingSchedules, setConflictingSchedules] = useState<Set<number>>(new Set())
+  const [allLessonAllocations, setAllLessonAllocations] = useState<any[]>([])
 
   // Populate form when lesson changes
   useEffect(() => {
@@ -118,6 +122,18 @@ export function EditLessonModal({
     }
   }, [isOpen])
 
+  // Fetch all lesson-classroom allocations when modal opens
+  useEffect(() => {
+    if (isOpen) {
+      fetch('/api/lesson-classroom')
+        .then(res => res.json())
+        .then(data => {
+          setAllLessonAllocations(data)
+        })
+        .catch(console.error)
+    }
+  }, [isOpen])
+
   // Load existing allocations when lesson changes
   useEffect(() => {
     if (lesson && isOpen) {
@@ -131,13 +147,17 @@ export function EditLessonModal({
             // Recalculate duration based on the actual datetime values
             const duration = Math.round((endDateTime.getTime() - startDateTime.getTime()) / (1000 * 60))
             
-            // Convert date to day of week
-            const dayOfWeek = startDateTime.toLocaleDateString('en-US', { weekday: 'long' })
+            // Extract the start date (YYYY-MM-DD format)
+            const startDate = startDateTime.toISOString().split('T')[0]
+            
+            // Calculate duration in weeks (default to 2 if not available)
+            const durationWeeks = alloc.durationWeeks || 2
             
             return {
               id: `existing-${index}`,
               classroomId: alloc.classroomId,
-              dayOfWeek: dayOfWeek,
+              startDate: startDate,
+              durationWeeks: durationWeeks,
               startTime: startDateTime.toTimeString().slice(0, 5), // HH:MM format
               endTime: endDateTime.toTimeString().slice(0, 5), // HH:MM format
               duration: duration
@@ -230,7 +250,8 @@ export function EditLessonModal({
     const newAllocation = {
       id: `alloc-${Date.now()}`,
       classroomId: "",
-      dayOfWeek: "",
+      startDate: "",
+      durationWeeks: 2,
       startTime: "",
       endTime: "",
       duration: 0
@@ -250,7 +271,7 @@ export function EditLessonModal({
       
       // Auto-calculate duration when start/end times change
       if (field === 'startTime' || field === 'endTime') {
-        if (updated.startTime && updated.endTime && updated.dayOfWeek) {
+        if (updated.startTime && updated.endTime) {
           const startDateTime = new Date(`2024-01-01T${updated.startTime}`) // Use a dummy date for time calculation
           const endDateTime = new Date(`2024-01-01T${updated.endTime}`)
           if (endDateTime > startDateTime) {
@@ -263,6 +284,60 @@ export function EditLessonModal({
     }))
   }
 
+  // Check for duplicate schedules and conflicts with other lessons whenever allocations change
+  useEffect(() => {
+    const duplicates = new Set<number>()
+    const conflicts = new Set<number>()
+    const scheduleMap = new Map<string, number>()
+    
+    // Check for duplicates within current allocations
+    classroomAllocations.forEach((alloc, index) => {
+      // Only check if all fields are filled
+      if (alloc.classroomId && alloc.startDate && alloc.startTime && alloc.endTime) {
+        const scheduleKey = `${alloc.classroomId}-${alloc.startDate}-${alloc.durationWeeks}-${alloc.startTime}-${alloc.endTime}`
+        
+        if (scheduleMap.has(scheduleKey)) {
+          // Mark both the original and duplicate
+          duplicates.add(scheduleMap.get(scheduleKey)!)
+          duplicates.add(index)
+        } else {
+          scheduleMap.set(scheduleKey, index)
+        }
+      }
+    })
+    
+    // Check for conflicts with other lessons
+    classroomAllocations.forEach((alloc, index) => {
+      if (alloc.classroomId && alloc.startDate && alloc.startTime && alloc.endTime) {
+        // Find conflicting allocations from other lessons
+        const conflictingAlloc = allLessonAllocations.find(existingAlloc => {
+          // Skip allocations from the current lesson being edited
+          if (existingAlloc.lessonId === lesson?.id) return false
+          
+          // Check if the schedule matches exactly
+          const existingStartDate = new Date(existingAlloc.startTime).toISOString().split('T')[0]
+          const existingStartTime = new Date(existingAlloc.startTime).toTimeString().slice(0, 5)
+          const existingEndTime = new Date(existingAlloc.endTime).toTimeString().slice(0, 5)
+          
+          return (
+            existingAlloc.classroomId === alloc.classroomId &&
+            existingStartDate === alloc.startDate &&
+            existingAlloc.durationWeeks === alloc.durationWeeks &&
+            existingStartTime === alloc.startTime &&
+            existingEndTime === alloc.endTime
+          )
+        })
+        
+        if (conflictingAlloc) {
+          conflicts.add(index)
+        }
+      }
+    })
+    
+    setDuplicateSchedules(duplicates)
+    setConflictingSchedules(conflicts)
+  }, [classroomAllocations, allLessonAllocations, lesson?.id])
+
   const handleAddAssignment = () => {
     if (assignmentInput.trim()) {
       setAssignmentList((prev) => [...prev, assignmentInput.trim()])
@@ -273,18 +348,9 @@ export function EditLessonModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     
-    // Validate credits
-    if (selectedCourseId && selectedCourseId !== "unassigned") {
-      const creditValue = credits === "" ? 0 : credits
-      if (creditValue > courseCreditsInfo.remaining) {
-        setCreditError(`You only have ${courseCreditsInfo.remaining} remaining credits available for this course.`)
-        return
-      }
-    }
-    
     // Validate classroom allocations
     for (const alloc of classroomAllocations) {
-      if (!alloc.classroomId || !alloc.dayOfWeek || !alloc.startTime || !alloc.endTime) {
+      if (!alloc.classroomId || !alloc.startDate || !alloc.startTime || !alloc.endTime) {
         alert(`Please complete all fields for each classroom allocation`)
         return
       }
@@ -293,42 +359,6 @@ export function EditLessonModal({
       if (startDateTime >= endDateTime) {
         alert(`End time must be after start time for ${classrooms.find(c => c.id === alloc.classroomId)?.name}`)
         return
-      }
-    }
-    
-    // Validate for overlapping time slots on the same classroom and day
-    const classroomDayGroups: { [key: string]: typeof classroomAllocations } = {}
-    for (const alloc of classroomAllocations) {
-      const key = `${alloc.classroomId}-${alloc.dayOfWeek}`
-      if (!classroomDayGroups[key]) {
-        classroomDayGroups[key] = []
-      }
-      classroomDayGroups[key].push(alloc)
-    }
-    
-    for (const [key, allocations] of Object.entries(classroomDayGroups)) {
-      if (allocations.length > 1) {
-        const classroom = classrooms.find(c => c.id === allocations[0].classroomId)
-        const dayOfWeek = allocations[0].dayOfWeek
-        
-        // Sort allocations by start time for easier overlap checking
-        const sortedAllocations = allocations.sort((a, b) => a.startTime.localeCompare(b.startTime))
-        
-        for (let i = 0; i < sortedAllocations.length - 1; i++) {
-          const current = sortedAllocations[i]
-          const next = sortedAllocations[i + 1]
-          
-          const currentStart = new Date(`2024-01-01T${current.startTime}`)
-          const currentEnd = new Date(`2024-01-01T${current.endTime}`)
-          const nextStart = new Date(`2024-01-01T${next.startTime}`)
-          const nextEnd = new Date(`2024-01-01T${next.endTime}`)
-          
-          // Check for overlap: current overlaps with next if current.start < next.end AND next.start < current.end
-          if (currentStart < nextEnd && nextStart < currentEnd) {
-            alert(`Time slot overlap detected for ${classroom?.name} on ${dayOfWeek}. The time slots ${current.startTime}-${current.endTime} and ${next.startTime}-${next.endTime} overlap.`)
-            return
-          }
-        }
       }
     }
     
@@ -344,16 +374,17 @@ export function EditLessonModal({
       designer: selectedDesigner || designer,
       status,
       assignmentList,
-      courseId: selectedCourseId === "unassigned" ? undefined : selectedCourseId || undefined,
+      courseId: lesson?.courseId, // Preserve the original courseId
       credits: credits === "" ? undefined : credits,
       classroomAllocations: classroomAllocations.map(alloc => {
-        if (!alloc.classroomId || !alloc.dayOfWeek || !alloc.startTime || !alloc.endTime) {
+        if (!alloc.classroomId || !alloc.startDate || !alloc.startTime || !alloc.endTime) {
           throw new Error(`Incomplete allocation`)
         }
         
         return {
           classroomId: alloc.classroomId,
-          dayOfWeek: alloc.dayOfWeek,
+          startDate: alloc.startDate,
+          durationWeeks: alloc.durationWeeks,
           startTime: alloc.startTime,
           endTime: alloc.endTime,
           duration: alloc.duration
@@ -389,45 +420,6 @@ export function EditLessonModal({
             onChange={(e) => setTitle(e.target.value)}
             required
           />
-
-          {/* Course Selection */}
-          <label className="block text-sm font-medium mb-1">Assign to Course</label>
-          <Select value={selectedCourseId} onValueChange={setSelectedCourseId}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Select a course (or leave unassigned)" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="unassigned">Unassigned</SelectItem>
-              {courses.map((course) => {
-                const courseLessons = existingLessons.filter(lessonItem => lessonItem.courseId === course.id)
-                const courseCreditsUsed = courseLessons.reduce((sum, lessonItem) => sum + (lessonItem.credits || 0), 0)
-                const isAtLimit = courseCreditsUsed >= 30
-                
-                return (
-                  <SelectItem 
-                    key={course.id} 
-                    value={course.id}
-                    disabled={isAtLimit}
-                  >
-                    <div className="flex items-center justify-between w-full">
-                      <span>{course.title}</span>
-                      <span className={`text-xs ml-2 ${isAtLimit ? 'text-red-500' : 'text-muted-foreground'}`}>
-                        ({courseCreditsUsed}/30 credits)
-                      </span>
-                    </div>
-                  </SelectItem>
-                )
-              })}
-            </SelectContent>
-          </Select>
-          
-          {selectedCourseId && selectedCourseId !== "unassigned" && courseCreditsInfo.remaining === 0 && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-md">
-              <p className="text-sm text-red-800">
-                You cannot assign anymore lessons to <strong>{courses.find(c => c.id === selectedCourseId)?.title}</strong> as you have reached the credits limit for the course.
-              </p>
-            </div>
-          )}
 
           {/* Lesson Description */}
           <label htmlFor="lesson-description" className="block text-sm font-medium mb-1">Lesson Description</label>
@@ -690,10 +682,25 @@ export function EditLessonModal({
               </div>
             ) : (
               <div className="space-y-3">
-                {classroomAllocations.map((allocation, index) => (
-                  <Card key={allocation.id} className="p-4">
+                {classroomAllocations.map((allocation, index) => {
+                  const isDuplicate = duplicateSchedules.has(index)
+                  const hasConflict = conflictingSchedules.has(index)
+                  return (
+                  <Card key={allocation.id} className={`p-4 ${isDuplicate ? 'border-2 border-red-500 bg-red-50' : hasConflict ? 'border-2 border-orange-500 bg-orange-50' : ''}`}>
                     <div className="flex items-start justify-between mb-3">
-                      <h4 className="text-sm font-medium">Schedule #{index + 1}</h4>
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-sm font-medium">Schedule #{index + 1}</h4>
+                        {isDuplicate && (
+                          <Badge variant="destructive" className="text-xs">
+                            ⚠️ Duplicate
+                          </Badge>
+                        )}
+                        {hasConflict && !isDuplicate && (
+                          <Badge variant="secondary" className="text-xs bg-orange-100 text-orange-800 border-orange-300">
+                            ⚠️ Conflict
+                          </Badge>
+                        )}
+                      </div>
                       <Button
                         type="button"
                         onClick={() => removeClassroomAllocation(allocation.id)}
@@ -732,24 +739,31 @@ export function EditLessonModal({
                         </Select>
                       </div>
 
-                      {/* Day of Week */}
+                      {/* Lesson Start Date */}
                       <div className="space-y-2">
-                        <Label className="text-sm font-medium">Day of Week</Label>
+                        <Label className="text-sm font-medium">Lesson Start Date</Label>
+                        <Input
+                          type="date"
+                          value={allocation.startDate}
+                          onChange={(e) => updateClassroomAllocation(allocation.id, 'startDate', e.target.value)}
+                          className="h-10 w-48"
+                        />
+                      </div>
+
+                      {/* Duration in Weeks */}
+                      <div className="space-y-2">
+                        <Label className="text-sm font-medium">Duration</Label>
                         <Select
-                          value={allocation.dayOfWeek}
-                          onValueChange={(value) => updateClassroomAllocation(allocation.id, 'dayOfWeek', value)}
+                          value={allocation.durationWeeks.toString()}
+                          onValueChange={(value) => updateClassroomAllocation(allocation.id, 'durationWeeks', parseInt(value))}
                         >
                           <SelectTrigger className="h-10">
-                            <SelectValue placeholder="Select day" />
+                            <SelectValue placeholder="Select duration" />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="Monday">Monday</SelectItem>
-                            <SelectItem value="Tuesday">Tuesday</SelectItem>
-                            <SelectItem value="Wednesday">Wednesday</SelectItem>
-                            <SelectItem value="Thursday">Thursday</SelectItem>
-                            <SelectItem value="Friday">Friday</SelectItem>
-                            <SelectItem value="Saturday">Saturday</SelectItem>
-                            <SelectItem value="Sunday">Sunday</SelectItem>
+                            <SelectItem value="2">2 weeks</SelectItem>
+                            <SelectItem value="3">3 weeks</SelectItem>
+                            <SelectItem value="4">4 weeks</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -881,15 +895,16 @@ export function EditLessonModal({
                         </div>
                       </div>
 
-                      {allocation.dayOfWeek && (
+                      {allocation.startDate && (
                         <div className="flex items-center gap-2 text-sm text-muted-foreground bg-muted/50 rounded-md p-3">
                           <Clock className="h-4 w-4" />
-                          <span>Every {allocation.dayOfWeek} • Duration: {Math.floor(allocation.duration / 60)}h {allocation.duration % 60}m</span>
+                          <span>Starting {new Date(allocation.startDate).toLocaleDateString()} • {allocation.durationWeeks} weeks • Daily: {Math.floor(allocation.duration / 60)}h {allocation.duration % 60}m</span>
                         </div>
                       )}
                     </div>
                   </Card>
-                ))}
+                  )
+                })}
 
                 <Button type="button" onClick={addClassroomAllocation} variant="outline" className="w-full">
                   Add Another Schedule
@@ -899,7 +914,25 @@ export function EditLessonModal({
           </div>
 
           <DialogFooter>
-            <Button type="submit" disabled={isSubmitting}>
+            {(duplicateSchedules.size > 0 || conflictingSchedules.size > 0) && (
+              <div className="w-full mb-3 space-y-2">
+                {duplicateSchedules.size > 0 && (
+                  <div className="p-3 bg-red-50 border border-red-200 rounded-md">
+                    <p className="text-sm text-red-800 font-medium">
+                      ⚠️ Duplicate schedules detected. Please modify or remove duplicate schedules before updating.
+                    </p>
+                  </div>
+                )}
+                {conflictingSchedules.size > 0 && duplicateSchedules.size === 0 && (
+                  <div className="p-3 bg-orange-50 border border-orange-200 rounded-md">
+                    <p className="text-sm text-orange-800 font-medium">
+                      ⚠️ Schedule conflicts detected with other lessons. Please modify conflicting schedules before updating.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+            <Button type="submit" disabled={isSubmitting || duplicateSchedules.size > 0 || conflictingSchedules.size > 0 || !!creditError}>
               {isSubmitting ? "Updating..." : "Update Lesson"}
             </Button>
             <Button type="button" variant="outline" onClick={onClose}>

@@ -4,8 +4,6 @@ import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { Badge } from "@/components/ui/badge"
 import { useAuth } from "@/lib/auth-context"
 
 interface CreateCourseModalProps {
@@ -26,59 +24,85 @@ export function CreateCourseModal({
   const { instructors } = useAuth()
   const [id, setId] = useState(initialValues?.id || "")
   const [title, setTitle] = useState(initialValues?.title || "")
-  const [selectedDirector, setSelectedDirector] = useState(initialValues?.director || director || "")
+  const [selectedDirector, setSelectedDirector] = useState("")
   const [status, setStatus] = useState<"active" | "inactive">(initialValues?.status || "inactive")
+  const [publishStatus, setPublishStatus] = useState<"draft" | "published">(initialValues?.publishStatus || "draft")
+  const [numberOfLessons, setNumberOfLessons] = useState<string | number>(initialValues?.numberOfLessons || 1)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [availableLessons, setAvailableLessons] = useState<any[]>([])
-  const [selectedLessonIds, setSelectedLessonIds] = useState<string[]>(initialValues?.lessons?.map((l: any) => l.id) || [])
 
   useEffect(() => {
     setId(initialValues?.id || "")
     setTitle(initialValues?.title || "")
-    setSelectedDirector(initialValues?.director || director || "")
+
+    // Set selectedDirector to the ID that matches the director name
+    if (initialValues?.director) {
+      const instructor = instructors.find(inst => `${inst.firstName} ${inst.lastName}` === initialValues.director)
+      setSelectedDirector(instructor?.id || initialValues.director)
+    } else if (director) {
+      const instructor = instructors.find(inst => `${inst.firstName} ${inst.lastName}` === director)
+      setSelectedDirector(instructor?.id || "")
+    } else {
+      setSelectedDirector("")
+    }
+
     setStatus(initialValues?.status || "inactive")
-    setSelectedLessonIds(initialValues?.lessons?.map((l: any) => l.id) || [])
-  }, [initialValues, director])
-
-  useEffect(() => {
-    if (isOpen && !initialValues) {
-      // Only fetch unassigned lessons when creating a new course
-      fetchUnassignedLessons()
-    }
-  }, [isOpen, initialValues])
-
-  const fetchUnassignedLessons = async () => {
-    try {
-      const response = await fetch('/api/lessons?courseId=null')
-      if (response.ok) {
-        const lessons = await response.json()
-        setAvailableLessons(lessons)
-      }
-    } catch (error) {
-      console.error('Failed to fetch unassigned lessons:', error)
-    }
-  }
+    setPublishStatus(initialValues?.publishStatus || "draft")
+    setNumberOfLessons(initialValues?.numberOfLessons || 1)
+  }, [initialValues, director, instructors])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    
+    console.log('========== MODAL SUBMIT ==========')
+    console.log('numberOfLessons value:', numberOfLessons, 'type:', typeof numberOfLessons)
+    
+    // Ensure numberOfLessons is a valid number
+    const numLessons = typeof numberOfLessons === 'string' ? parseInt(numberOfLessons) : numberOfLessons
+    console.log('Parsed numLessons:', numLessons)
+    
+    if (!numLessons || numLessons < 1 || numLessons > 20) {
+      alert("Please enter a valid number of lessons (1-20)")
+      return
+    }
+    
+    // Force status to inactive for new courses (when creating, not editing)
+    const courseStatus = initialValues ? status : "inactive"
+    
+    // Validate publish status - can only publish if total credits >= 30
+    if (initialValues && publishStatus === "published" && (initialValues.totalCredit || 0) < 30) {
+      alert("Cannot publish course: Total credits must be 30 or more. Current total: " + (initialValues.totalCredit || 0))
+      return
+    }
+    
+    console.log('Validation passed, submitting with:', {
+      id,
+      title,
+      director: selectedDirector,
+      status: courseStatus,
+      publishStatus,
+      numberOfLessons: numLessons
+    })
+    
     setIsSubmitting(true)
-    const selectedLessons = availableLessons.filter(lesson => selectedLessonIds.includes(lesson.id))
     await onSubmit({
       id,
       title,
       director: selectedDirector,
-      status,
+      status: courseStatus,
+      publishStatus,
       studentsEnrolled: initialValues?.studentsEnrolled || [],
       classrooms: initialValues?.classrooms || [],
-      lessons: selectedLessons,
+      numberOfLessons: numLessons,
       totalCredit: initialValues?.totalCredit || 0,
     })
+    console.log('onSubmit completed')
     setIsSubmitting(false)
     setId("")
     setTitle("")
     setSelectedDirector("")
     setStatus("inactive")
-    setSelectedLessonIds([])
+    setPublishStatus("draft")
+    setNumberOfLessons(1)
     onClose()
   }
 
@@ -148,66 +172,61 @@ export function CreateCourseModal({
             </label>
           </div>
 
-          {/* Lesson Selection */}
-          {!initialValues && (
-            <div className="space-y-2">
-              <label className="block text-sm font-medium mb-1">Select Lessons to Include</label>
-              <ScrollArea className="h-48 w-full border rounded-md p-2">
-                {availableLessons.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No unassigned lessons available</p>
-                ) : (
-                  <div className="space-y-2">
-                    {availableLessons.map((lesson) => (
-                      <div
-                        key={lesson.id}
-                        onClick={() => {
-                          if (selectedLessonIds.includes(lesson.id)) {
-                            setSelectedLessonIds(prev => prev.filter(id => id !== lesson.id))
-                          } else {
-                            setSelectedLessonIds(prev => [...prev, lesson.id])
-                          }
-                        }}
-                        className={`p-3 border rounded-md cursor-pointer transition-colors hover:bg-muted/50 ${
-                          selectedLessonIds.includes(lesson.id)
-                            ? 'bg-primary/10 border-primary'
-                            : 'bg-background border-border'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex-1">
-                            <div className="font-medium text-sm">{lesson.title}</div>
-                            <div className="text-xs text-muted-foreground">ID: {lesson.id} • Credits: {lesson.credits} • Designer: {lesson.designer}</div>
-                          </div>
-                          <div className={`w-4 h-4 rounded border-2 flex items-center justify-center ${
-                            selectedLessonIds.includes(lesson.id)
-                              ? 'bg-primary border-primary'
-                              : 'border-muted-foreground'
-                          }`}>
-                            {selectedLessonIds.includes(lesson.id) && (
-                              <div className="w-2 h-2 bg-primary-foreground rounded-full"></div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </ScrollArea>
-              {selectedLessonIds.length > 0 && (
-                <div className="flex flex-wrap gap-1 mt-2">
-                  <span className="text-sm text-muted-foreground">Selected ({selectedLessonIds.length}):</span>
-                  {selectedLessonIds.map(id => {
-                    const lesson = availableLessons.find(l => l.id === id)
-                    return lesson ? (
-                      <Badge key={id} variant="secondary" className="text-xs">
-                        {lesson.title}
-                      </Badge>
-                    ) : null
-                  })}
-                </div>
-              )}
+          {/* Publish Status */}
+          {initialValues && (
+            <div className="flex gap-4 items-center">
+              <label>Publish Status:</label>
+              <label className="flex items-center gap-1">
+                <input
+                  type="radio"
+                  name="publishStatus"
+                  value="draft"
+                  checked={publishStatus === "draft"}
+                  onChange={() => setPublishStatus("draft")}
+                />
+                Draft
+              </label>
+              <label className="flex items-center gap-1">
+                <input
+                  type="radio"
+                  name="publishStatus"
+                  value="published"
+                  checked={publishStatus === "published"}
+                  onChange={() => setPublishStatus("published")}
+                  disabled={(initialValues.totalCredit || 0) < 30}
+                />
+                Published {(initialValues.totalCredit || 0) < 30 && "(Requires 30 total credits)"}
+              </label>
             </div>
           )}
+
+          {/* Number of Lessons */}
+          {!initialValues && (
+            <div className="space-y-2">
+              <label htmlFor="number-of-lessons" className="block text-sm font-medium mb-1">Number of Lessons</label>
+              <Input
+                id="number-of-lessons"
+                type="number"
+                value={numberOfLessons || ""}
+                onChange={(e) => {
+                  const value = e.target.value
+                  if (value === "") {
+                    setNumberOfLessons("")
+                  } else {
+                    const num = parseInt(value)
+                    if (!isNaN(num) && num >= 1 && num <= 20) {
+                      setNumberOfLessons(num)
+                    }
+                  }
+                }}
+                required
+              />
+              <p className="text-xs text-muted-foreground">
+                Placeholder lessons will be created for this course. You can edit them later.
+              </p>
+            </div>
+          )}
+
           <DialogFooter>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? (initialValues ? "Saving..." : "Creating...") : initialValues ? "Save Changes" : "Create Course"}

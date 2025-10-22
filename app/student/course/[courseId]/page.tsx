@@ -269,27 +269,82 @@ export default function StudentCoursePage() {
                     </div>
                     {/* Show classroom information if enrolled with timeslot */}
                     {isEnrolled && enrollment?.classroomId && enrollment?.startTime && enrollment?.endTime && (
-                      <div className="mt-2 flex items-center gap-2 text-sm text-blue-700">
-                        <MapPin className="w-4 h-4" />
-                        <span className="font-medium">
-                          {enrollment.classroomDetails?.type === "Online"
-                            ? (enrollment.classroomDetails?.link || "Online Classroom")
-                            : (enrollment.classroomDetails?.location || "Physical Classroom")
-                          }
-                        </span>
-                        <span className="text-muted-foreground">
-                          Every {new Date(enrollment.startTime).toLocaleDateString('en-US', { weekday: 'long' })} at{' '}
-                          {new Date(enrollment.startTime).toLocaleTimeString('en-US', {
-                            hour: 'numeric',
-                            minute: '2-digit',
-                            hour12: true
-                          })} - {' '}
-                          {new Date(enrollment.endTime).toLocaleTimeString('en-US', {
-                            hour: 'numeric',
-                            minute: '2-digit',
-                            hour12: true
-                          })}
-                        </span>
+                      <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg space-y-2">
+                        <div className="text-sm font-medium text-blue-900 mb-2">Enrolled Schedule</div>
+                        
+                        {/* Classroom */}
+                        <div className="flex items-center gap-2 text-sm">
+                          <span className="text-blue-700">📍</span>
+                          <span className="text-blue-700 font-medium">Classroom:</span>
+                          <span className="text-blue-800">{enrollment.classroomDetails?.name || "Unknown Classroom"}</span>
+                        </div>
+
+                        {/* Location */}
+                        <div className="flex items-center gap-2 text-sm">
+                          <span className="text-blue-700">🏫</span>
+                          <span className="text-blue-700 font-medium">Location:</span>
+                          <span className="text-blue-800">
+                            {enrollment.classroomDetails?.type === "Online"
+                              ? (enrollment.classroomDetails?.link || "Online Classroom")
+                              : (enrollment.classroomDetails?.location || "Physical Classroom")
+                            }
+                          </span>
+                        </div>
+
+                        {/* Start Date */}
+                        <div className="flex items-center gap-2 text-sm">
+                          <span className="text-blue-700">📅</span>
+                          <span className="text-blue-700 font-medium">Start Date:</span>
+                          <span className="text-blue-800">
+                            {enrollment.scheduleDetails?.startDate 
+                              ? new Date(enrollment.scheduleDetails.startDate).toLocaleDateString('en-US', {
+                                  year: 'numeric',
+                                  month: 'short', 
+                                  day: 'numeric'
+                                })
+                              : new Date(enrollment.startTime).toLocaleDateString('en-US', {
+                                  year: 'numeric',
+                                  month: 'short',
+                                  day: 'numeric'
+                                })
+                            }
+                          </span>
+                        </div>
+
+                        {/* Duration */}
+                        <div className="flex items-center gap-2 text-sm">
+                          <span className="text-blue-700">⏱</span>
+                          <span className="text-blue-700 font-medium">Duration:</span>
+                          <span className="text-blue-800">{enrollment.scheduleDetails?.durationWeeks || 2} weeks</span>
+                        </div>
+
+                        {/* Time */}
+                        <div className="flex items-center gap-2 text-sm">
+                          <span className="text-blue-700">🕓</span>
+                          <span className="text-blue-700 font-medium">Time:</span>
+                          <span className="text-blue-800">
+                            {new Date(enrollment.startTime).toLocaleTimeString('en-US', {
+                              hour: 'numeric',
+                              minute: '2-digit',
+                              hour12: true
+                            })} - {new Date(enrollment.endTime).toLocaleTimeString('en-US', {
+                              hour: 'numeric',
+                              minute: '2-digit',
+                              hour12: true
+                            })}
+                          </span>
+                        </div>
+
+                        {/* Enrolled Count */}
+                        {enrollment.scheduleDetails && (
+                          <div className="flex items-center gap-2 text-sm">
+                            <span className="text-blue-700">👥</span>
+                            <span className="text-blue-700 font-medium">Enrolled:</span>
+                            <span className={`text-blue-800 ${enrollment.scheduleDetails.enrolledCount >= enrollment.scheduleDetails.maxCapacity ? 'text-red-600 font-medium' : ''}`}>
+                              {enrollment.scheduleDetails.enrolledCount} / {enrollment.scheduleDetails.maxCapacity} students
+                            </span>
+                          </div>
+                        )}
                       </div>
                     )}
                   </CardHeader>

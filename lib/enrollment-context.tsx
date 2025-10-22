@@ -81,9 +81,13 @@ export function EnrollmentProvider({ children }: Readonly<{ children: React.Reac
     let cancelled = false
     ;(async () => {
       try {
-        const res = await fetch("/api/courses")
+        const res = await fetch("/api/instructor-courses")
         if (!res.ok) return
         let data: Course[] = await res.json()
+        
+        // Filter to only show published courses for students
+        data = data.filter((course: any) => course.publishStatus === "published")
+        
         // Deduplicate by id (keep the first occurrence)
         const seen = new Set<string>()
         data = data.filter(course => {

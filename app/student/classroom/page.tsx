@@ -63,6 +63,9 @@ function StudentClassroomContent() {
       // Get lesson details for enrolled lessons
       const lessonsRes = await fetch(`/api/lessons?ids=${enrolledLessonIds.join(',')}`)
       const lessonsData = await lessonsRes.json()
+      
+      // Filter to only show published lessons
+      const publishedLessons = lessonsData.filter((lesson: any) => lesson.status === "published")
 
       // For each enrolled lesson, get classroom allocations
       const classroomAllocationsPromises = enrolledLessonIds.map((lessonId: string) =>
@@ -81,7 +84,7 @@ function StudentClassroomContent() {
         }
         classroomMap[classroomId].push({
           ...allocation,
-          lesson: lessonsData.find((l: any) => l.id === allocation.lessonId)
+          lesson: publishedLessons.find((l: any) => l.id === allocation.lessonId)
         })
       })
 
@@ -102,7 +105,7 @@ function StudentClassroomContent() {
       )
 
       // Add allocation details to classrooms
-      const classroomsWithAllocations = studentClassrooms.map(classroom => ({
+      const classroomsWithAllocations = studentClassrooms.map((classroom: Classroom) => ({
         ...classroom,
         allocations: classroomMap[classroom.id] || []
       }))
@@ -137,7 +140,7 @@ function StudentClassroomContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-background to-muted flex">
+      <div className="min-h-screen flex">
         <StudentSidebar activeTab={activeTab} onTabChange={setActiveTab} />
         <div className="flex-1">
           <div className="container mx-auto px-4 py-8">
@@ -152,7 +155,7 @@ function StudentClassroomContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background to-muted flex">
+    <div className="min-h-screen flex">
       <StudentSidebar activeTab={activeTab} onTabChange={setActiveTab} />
 
       <div className="flex-1">
@@ -225,24 +228,54 @@ function StudentClassroomContent() {
                       {classroom.allocations && classroom.allocations.length > 0 && (
                         <div className="space-y-2">
                           <div className="text-sm font-medium text-foreground">Scheduled Sessions:</div>
-                          <div className="space-y-1 max-h-20 overflow-y-auto">
-                            {classroom.allocations.slice(0, 3).map((allocation: any, index: number) => {
+                          <div className="space-y-2 max-h-32 overflow-y-auto">
+                            {classroom.allocations.slice(0, 2).map((allocation: any, index: number) => {
                               const startTime = new Date(allocation.startTime)
                               const endTime = new Date(allocation.endTime)
-                              const dayOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][startTime.getDay()]
                               
                               return (
-                                <div key={index} className="text-xs bg-muted/50 rounded px-2 py-1">
-                                  <div className="font-medium">{allocation.lesson?.title || 'Unknown Lesson'}</div>
-                                  <div className="text-muted-foreground">
-                                    {dayOfWeek} • {startTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} - {endTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                                <div key={index} className="text-xs bg-blue-50 border border-blue-200 rounded p-2 space-y-1">
+                                  <div className="font-medium text-blue-900">{allocation.lesson?.title || 'Unknown Lesson'}</div>
+                                  
+                                  {/* Start Date */}
+                                  <div className="flex items-center gap-1 text-blue-700">
+                                    <span className="text-xs">📅</span>
+                                    <span className="text-xs">
+                                      {startTime.toLocaleDateString('en-US', {
+                                        year: 'numeric',
+                                        month: 'short', 
+                                        day: 'numeric'
+                                      })}
+                                    </span>
+                                  </div>
+
+                                  {/* Duration */}
+                                  <div className="flex items-center gap-1 text-blue-700">
+                                    <span className="text-xs">⏱</span>
+                                    <span className="text-xs">{allocation.durationWeeks || 2} weeks</span>
+                                  </div>
+
+                                  {/* Time */}
+                                  <div className="flex items-center gap-1 text-blue-700">
+                                    <span className="text-xs">🕓</span>
+                                    <span className="text-xs">
+                                      {startTime.toLocaleTimeString('en-US', {
+                                        hour: 'numeric',
+                                        minute: '2-digit',
+                                        hour12: true
+                                      })} - {endTime.toLocaleTimeString('en-US', {
+                                        hour: 'numeric',
+                                        minute: '2-digit',
+                                        hour12: true
+                                      })}
+                                    </span>
                                   </div>
                                 </div>
                               )
                             })}
-                            {classroom.allocations.length > 3 && (
-                              <div className="text-xs text-muted-foreground">
-                                +{classroom.allocations.length - 3} more sessions
+                            {classroom.allocations.length > 2 && (
+                              <div className="text-xs text-muted-foreground text-center">
+                                +{classroom.allocations.length - 2} more sessions
                               </div>
                             )}
                           </div>

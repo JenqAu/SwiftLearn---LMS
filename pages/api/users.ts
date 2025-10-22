@@ -9,7 +9,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     let query = {}
     if (role) query = { role }
     const users = await User.find(query)
-    res.status(200).json(users)
+    
+    // Transform users to include id field
+    const transformedUsers = users.map(user => {
+      const userObj = user.toObject()
+      userObj.id = userObj._id.toString()
+      delete userObj._id
+      delete userObj.__v
+      return userObj
+    })
+    
+    res.status(200).json(transformedUsers)
   } else if (req.method === "POST") {
     const user = await User.create(req.body)
     res.status(201).json(user)

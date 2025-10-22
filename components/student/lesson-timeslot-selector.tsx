@@ -20,6 +20,7 @@ interface Timeslot {
   startTime: string
   endTime: string
   duration: number
+  durationWeeks: number
   capacity: number
   currentEnrollments: number
   remainingCapacity: number
@@ -108,8 +109,10 @@ export function LessonTimeslotSelector({
   }
 
   const formatDate = (dateString: string) => {
-    const dayOfWeek = new Date(dateString).toLocaleDateString('en-US', { weekday: 'long' })
-    return `Every ${dayOfWeek}`
+    const date = new Date(dateString)
+    const dayOfWeek = date.toLocaleDateString('en-US', { weekday: 'long' })
+    const dateStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    return `${dayOfWeek}, ${dateStr}`
   }
 
   const formatTime = (dateString: string) => {
@@ -193,42 +196,58 @@ export function LessonTimeslotSelector({
                     </div>
                   </CardHeader>
 
-                  <CardContent className="space-y-3">
-                    {/* Location/Link */}
-                    {timeslot.classroomType === "Physical" && timeslot.location && (
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <MapPin className="w-4 h-4" />
-                        <span>{timeslot.location}</span>
+                  <CardContent className="space-y-4">
+                    {/* Schedule Details */}
+                    <div className="bg-gray-50 p-3 rounded-lg space-y-2">
+                      <h4 className="font-medium text-sm text-gray-900">Schedule Details</h4>
+                      
+                      {/* Classroom Location */}
+                      <div className="flex items-center gap-2 text-sm">
+                        {timeslot.classroomType === "Physical" ? (
+                          <MapPin className="w-4 h-4 text-gray-500" />
+                        ) : (
+                          <Globe className="w-4 h-4 text-gray-500" />
+                        )}
+                        <span className="text-gray-700">
+                          {timeslot.classroomType === "Physical" 
+                            ? (timeslot.location || "Physical Classroom")
+                            : (timeslot.link || "Online Classroom")
+                          }
+                        </span>
                       </div>
-                    )}
-                    {timeslot.classroomType === "Online" && (
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Globe className="w-4 h-4" />
-                        <span>Online Classroom</span>
+
+                      {/* Start Date */}
+                      <div className="flex items-center gap-2 text-sm">
+                        <Calendar className="w-4 h-4 text-gray-500" />
+                        <span className="text-gray-700">
+                          Start Date: {formatDate(timeslot.startTime)}
+                        </span>
                       </div>
-                    )}
 
-                    {/* Date and Time */}
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Calendar className="w-4 h-4" />
-                      <span>{formatDate(timeslot.startTime)}</span>
-                    </div>
+                      {/* Duration */}
+                      <div className="flex items-center gap-2 text-sm">
+                        <Clock className="w-4 h-4 text-gray-500" />
+                        <span className="text-gray-700">
+                          Duration: {timeslot.durationWeeks} week{timeslot.durationWeeks !== 1 ? 's' : ''}
+                        </span>
+                      </div>
 
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Clock className="w-4 h-4" />
-                      <span>
-                        {formatTime(timeslot.startTime)} - {formatTime(timeslot.endTime)}
-                        ({timeslot.duration} min)
-                      </span>
-                    </div>
+                      {/* Time */}
+                      <div className="flex items-center gap-2 text-sm">
+                        <Clock className="w-4 h-4 text-gray-500" />
+                        <span className="text-gray-700">
+                          Time: {formatTime(timeslot.startTime)} - {formatTime(timeslot.endTime)}
+                        </span>
+                      </div>
 
-                    {/* Capacity */}
-                    <div className="flex items-center gap-2 text-sm">
-                      <Users className="w-4 h-4" />
-                      <span className={getCapacityColor(timeslot.remainingCapacity, timeslot.capacity)}>
-                        {timeslot.currentEnrollments}/{timeslot.capacity} enrolled
-                        ({timeslot.remainingCapacity} spots left)
-                      </span>
+                      {/* Enrollment Count */}
+                      <div className="flex items-center gap-2 text-sm">
+                        <Users className="w-4 h-4 text-gray-500" />
+                        <span className={`${getCapacityColor(timeslot.remainingCapacity, timeslot.capacity)} font-medium`}>
+                          {timeslot.currentEnrollments}/{timeslot.capacity} enrolled
+                          ({timeslot.remainingCapacity} spots remaining)
+                        </span>
+                      </div>
                     </div>
 
                     {/* Enroll Button */}

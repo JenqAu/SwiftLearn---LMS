@@ -137,6 +137,22 @@ export function MyLessons() {
   }
 
   const getStatusColor = (status: string) => {
+    // Check if accessible theme is active
+    const isAccessible = document.body.classList.contains('theme-accessible')
+
+    if (isAccessible) {
+      // Use monochrome colors for accessibility
+      switch (status) {
+        case "published":
+          return "bg-gray-800 text-white border-gray-800"
+        case "draft":
+          return "bg-gray-600 text-white border-gray-600"
+        default:
+          return "bg-gray-500 text-white border-gray-500"
+      }
+    }
+
+    // Default theme colors
     switch (status) {
       case "published":
         return "bg-green-100 text-green-800 border-green-200"
@@ -198,6 +214,28 @@ export function MyLessons() {
           }
           return lesson
         }))
+
+        // Update course totalCredit if the lesson belongs to a course
+        if (updatedLesson.courseId) {
+          try {
+            // Fetch all lessons for the course to calculate total credits
+            const courseLessonsRes = await fetch(`/api/lessons?courseId=${updatedLesson.courseId}`)
+            if (courseLessonsRes.ok) {
+              const courseLessons = await courseLessonsRes.json()
+              const totalCredit = courseLessons.reduce((sum: number, lesson: any) => sum + (lesson.credits || 0), 0)
+              
+              // Update the course's totalCredit
+              await fetch(`/api/instructor-courses?id=${updatedLesson.courseId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ totalCredit }),
+              })
+            }
+          } catch (error) {
+            console.error("Error updating course totalCredit:", error)
+          }
+        }
+
         setIsEditModalOpen(false)
         setEditingLesson(null)
       } else {
@@ -215,6 +253,10 @@ export function MyLessons() {
   const confirmDeleteLesson = async () => {
     if (!deletingLessonId) return
 
+    // Get the courseId before deleting
+    const lessonToDelete = lessons.find(l => l.id === deletingLessonId)
+    const courseId = lessonToDelete?.courseId
+
     try {
       const res = await fetch(`/api/lessons?id=${deletingLessonId}`, {
         method: "DELETE",
@@ -222,6 +264,27 @@ export function MyLessons() {
 
       if (res.ok) {
         setLessons(prev => prev.filter(lesson => lesson.id !== deletingLessonId))
+
+        // Update course totalCredit if the lesson belonged to a course
+        if (courseId) {
+          try {
+            // Fetch all remaining lessons for the course to calculate total credits
+            const courseLessonsRes = await fetch(`/api/lessons?courseId=${courseId}`)
+            if (courseLessonsRes.ok) {
+              const courseLessons = await courseLessonsRes.json()
+              const totalCredit = courseLessons.reduce((sum: number, lesson: any) => sum + (lesson.credits || 0), 0)
+              
+              // Update the course's totalCredit
+              await fetch(`/api/instructor-courses?id=${courseId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ totalCredit }),
+              })
+            }
+          } catch (error) {
+            console.error("Error updating course totalCredit after deletion:", error)
+          }
+        }
       } else {
         console.error("Failed to delete lesson")
       }
@@ -410,7 +473,7 @@ export function MyLessons() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-red-500" />
+              <AlertTriangle className={`w-5 h-5 ${document.body.classList.contains('theme-accessible') ? 'text-gray-700' : 'text-red-500'}`} />
               Delete Lesson
             </AlertDialogTitle>
             <AlertDialogDescription>
@@ -419,7 +482,7 @@ export function MyLessons() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDeleteLesson} className="bg-red-600 hover:bg-red-700">
+            <AlertDialogAction onClick={confirmDeleteLesson} className={document.body.classList.contains('theme-accessible') ? "bg-gray-800 hover:bg-gray-900 text-white" : "bg-red-600 hover:bg-red-700"}>
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>

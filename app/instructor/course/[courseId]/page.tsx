@@ -6,8 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CreateLessonModal } from "@/components/instructor/create-lesson-modal"
+import { EditLessonModal } from "@/components/instructor/edit-lesson-modal"
 import { useAuth } from "@/lib/auth-context"
-import { Users, Clock, Award, Info, BookOpen, Layers, ArrowLeft, MapPin } from "lucide-react"
+import { Users, Clock, Award, Info, BookOpen, Layers, ArrowLeft, MapPin, Pencil } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 export default function InstructorCourseDetailPage() {
@@ -20,6 +21,8 @@ export default function InstructorCourseDetailPage() {
   const [classrooms, setClassrooms] = useState<any[]>([])
   const [lessonClassroomAllocations, setLessonClassroomAllocations] = useState<any[]>([])
   const [isCreateLessonModalOpen, setIsCreateLessonModalOpen] = useState(false)
+  const [isEditLessonModalOpen, setIsEditLessonModalOpen] = useState(false)
+  const [editingLesson, setEditingLesson] = useState<any | null>(null)
   const [dataLoaded, setDataLoaded] = useState(false)
 
   const courseId = params?.courseId as string
@@ -29,14 +32,38 @@ export default function InstructorCourseDetailPage() {
     let classroomsFetched = false
     let allocationsFetched = false
 
-    // Fetch all courses for this instructor and find the one with the matching ID
+    // Fetch the specific course by ID
+    fetch(`/api/instructor-courses?id=${courseId}`)
+      .then((res) => res.json())
+      .then((data) => {
+        console.log('Fetched course data:', data)
+        // The API now returns a single course object when querying by ID
+        if (data && data.id === courseId) {
+          setCourse(data)
+          console.log('Course set successfully:', data)
+        } else if (Array.isArray(data) && data.length > 0) {
+          // Fallback if it returns an array
+          setCourse(data[0])
+          console.log('Course set from array:', data[0])
+        } else {
+          console.error('Course not found with ID:', courseId)
+          setCourse(null)
+        }
+      })
+      .catch((error) => {
+        console.error('Error fetching course:', error)
+        setCourse(null)
+      })
+    
+    // Fetch all courses for the edit modal dropdown
     fetch(`/api/instructor-courses`)
       .then((res) => res.json())
       .then((data) => {
         const coursesArray = Array.isArray(data) ? data : [data]
         setCourses(coursesArray)
-        const found = coursesArray.find((c: any) => c.id === courseId)
-        setCourse(found)
+      })
+      .catch((error) => {
+        console.error('Error fetching all courses:', error)
       })
     
     // Fetch lessons for this course
@@ -98,6 +125,19 @@ export default function InstructorCourseDetailPage() {
       const newLesson = await res.json()
       setLessons((prev) => [...prev, newLesson])
       
+      // Update course totalCredit (only count published lessons)
+      const updatedTotalCredit = [...lessons, newLesson]
+        .filter(lesson => lesson.status === "published")
+        .reduce((sum, lesson) => sum + (lesson.credits || 0), 0)
+      setCourse((prev: any) => prev ? { ...prev, totalCredit: updatedTotalCredit } : prev)
+      
+      // Also update in the database
+      await fetch(`/api/instructor-courses?id=${courseId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ totalCredit: updatedTotalCredit }),
+      })
+      
       // Refresh classroom allocations to include the new lesson's allocations
       fetch('/api/lesson-classroom')
         .then((res) => res.json())
@@ -111,7 +151,96 @@ export default function InstructorCourseDetailPage() {
     setIsCreateLessonModalOpen(false)
   }
 
-  const totalLessonCredits = lessons.reduce((sum, lesson) => sum + (lesson.credits || 0), 0)
+  const handleEditLesson = async (updatedLessonData: any) => {
+    try {
+      console.log("handleEditLesson called with:", updatedLessonData)
+      console.log("editingLesson:", editingLesson)
+      console.log("editingLesson.id:", editingLesson?.id)
+      console.log("editingLesson.id type:", typeof editingLesson?.id)
+
+      if (!editingLesson) {
+        console.error("No lesson selected for editing")
+        alert("Error: No lesson selected for editing")
+        return
+      }
+
+      const apiUrl = `/api/lessons?id=${editingLesson.id}`
+      console.log("API URL:", apiUrl)
+      
+      const res = await fetch(apiUrl, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updatedLessonData),
+      })
+
+      console.log("API response status:", res.status)
+      console.log("API response ok:", res.ok)
+      console.log("API response headers:", Object.fromEntries(res.headers.entries()))
+
+      if (res.ok) {
+        const updatedLesson = await res.json()
+        console.log("Lesson updated successfully - response data:", updatedLesson)
+        console.log("Response data type:", typeof updatedLesson)
+        console.log("Response data keys:", Object.keys(updatedLesson))
+
+        // Update the lesson in the local state
+        setLessons(prev => prev.map(lesson =>
+          lesson.id === editingLesson.id ? { ...lesson, ...updatedLesson } : lesson
+        ))
+
+        // Recalculate and update course totalCredit
+        const courseLessonsRes = await fetch(`/api/lessons?courseId=${courseId}`)
+        if (courseLessonsRes.ok) {
+          const courseLessons = await courseLessonsRes.json()
+          const totalCredit = courseLessons
+            .filter((lesson: any) => lesson.status === "published")
+            .reduce((sum: number, lesson: any) => sum + (lesson.credits || 0), 0)
+
+          setCourse((prev: any) => prev ? { ...prev, totalCredit } : prev)
+
+          // Update the course's totalCredit in the database
+          await fetch(`/api/instructor-courses?id=${courseId}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ totalCredit }),
+          })
+        }
+
+        setIsEditLessonModalOpen(false)
+        setEditingLesson(null)
+
+        // Refresh classroom allocations to reflect any changes made during lesson editing
+        fetch('/api/lesson-classroom')
+          .then((res) => res.json())
+          .then((data) => {
+            setLessonClassroomAllocations(data)
+          })
+          .catch((error) => {
+            console.error('Error refreshing lesson classroom allocations:', error)
+          })
+      } else {
+        // Try to get more detailed error information
+        let errorMessage = "Failed to update lesson"
+        try {
+          const errorData = await res.json()
+          console.error("API error response:", errorData)
+          errorMessage = errorData.error || errorMessage
+        } catch (parseError) {
+          console.error("Could not parse error response:", parseError)
+          errorMessage = `Failed to update lesson: ${res.status} ${res.statusText}`
+        }
+        console.error(errorMessage)
+        alert(errorMessage)
+      }
+    } catch (error) {
+      console.error("Error updating lesson:", error)
+      alert("An error occurred while updating the lesson. Please try again.")
+    }
+  }
+
+  const totalLessonCredits = lessons
+    .filter(lesson => lesson.status === "published")
+    .reduce((sum, lesson) => sum + (lesson.credits || 0), 0)
 
   const getLessonAllocations = (lesson: any) => {
     return lessonClassroomAllocations.filter((allocation: any) => allocation.lessonId === lesson.id)
@@ -126,13 +255,36 @@ export default function InstructorCourseDetailPage() {
     })
   }
 
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString)
+    return date.toLocaleDateString('en-US', { 
+      year: 'numeric',
+      month: 'short', 
+      day: 'numeric' 
+    })
+  }
+
   const getDayOfWeek = (dateString: string) => {
     const date = new Date(dateString)
     const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
     return days[date.getDay()]
   }
 
-  if (!course) return <div className="p-8">Loading...</div>
+  if (!course && !dataLoaded) return <div className="p-8">Loading...</div>
+  
+  if (!course && dataLoaded) {
+    return (
+      <div className="p-8">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold mb-4">Course Not Found</h1>
+          <p className="text-muted-foreground mb-4">The course with ID "{courseId}" could not be found.</p>
+          <Button onClick={() => router.push('/instructor/dashboard')}>
+            Back to Dashboard
+          </Button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="p-8">
@@ -165,6 +317,15 @@ export default function InstructorCourseDetailPage() {
                 >
                   {course.status}
                 </Badge>
+                <Badge
+                  className={
+                    course.publishStatus === "published"
+                      ? "bg-blue-100 text-blue-800 ml-2"
+                      : "bg-gray-100 text-gray-800 ml-2"
+                  }
+                >
+                  {course.publishStatus || "draft"}
+                </Badge>
               </CardTitle>
               <div className="flex flex-wrap gap-4 mt-3">
                 <div className="flex items-center gap-2 text-base text-muted-foreground">
@@ -193,9 +354,6 @@ export default function InstructorCourseDetailPage() {
                 </div>
               </div>
             </div>
-            <Button onClick={() => setIsCreateLessonModalOpen(true)} size="lg" className="mt-4 md:mt-0">
-              + Create Lesson
-            </Button>
           </div>
         </CardHeader>
         <CardContent>
@@ -251,19 +409,33 @@ export default function InstructorCourseDetailPage() {
             {lessons.map((lesson) => (
               <Card key={lesson.id} className="hover:shadow-2xl border-primary/30 border-2 transition-shadow bg-gradient-to-br from-white to-primary/5">
                 <CardHeader>
-                  <CardTitle className="text-2xl flex items-center gap-3 font-bold text-foreground">
-                    <BookOpen className="w-6 h-6 text-primary" />
-                    {lesson.title}
-                    <Badge
-                      className={
-                        lesson.status === "published"
-                          ? "bg-green-200 text-green-900 ml-2"
-                          : "bg-orange-200 text-orange-900 ml-2"
-                      }
+                  <div className="flex items-start justify-between">
+                    <CardTitle className="text-2xl flex items-center gap-3 font-bold text-foreground flex-1">
+                      <BookOpen className="w-6 h-6 text-primary" />
+                      {lesson.title}
+                      <Badge
+                        className={
+                          lesson.status === "published"
+                            ? "bg-green-200 text-green-900 ml-2"
+                            : "bg-orange-200 text-orange-900 ml-2"
+                        }
+                      >
+                        {lesson.status.charAt(0).toUpperCase() + lesson.status.slice(1)}
+                      </Badge>
+                    </CardTitle>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        console.log("Edit button clicked for lesson:", lesson)
+                        setEditingLesson(lesson)
+                        setIsEditLessonModalOpen(true)
+                      }}
+                      className="ml-2 hover:bg-primary/10"
                     >
-                      {lesson.status.charAt(0).toUpperCase() + lesson.status.slice(1)}
-                    </Badge>
-                  </CardTitle>
+                      <Pencil className="w-4 h-4" />
+                    </Button>
+                  </div>
                   <div className="flex flex-wrap gap-3 mt-3">
                     <span className="text-sm bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full">
                       Unit: {lesson.id}
@@ -357,15 +529,22 @@ export default function InstructorCourseDetailPage() {
                                 <div className="flex items-center gap-2">
                                   <Clock className="w-3 h-3 text-blue-500" />
                                   <span className="font-medium text-blue-600">
-                                    Every {getDayOfWeek(allocation.startTime)}
+                                    Starts: {formatDate(allocation.startTime)}
                                   </span>
                                   <span className="text-blue-500">
-                                    {formatTime(allocation.startTime)} - {formatTime(allocation.endTime)}
+                                    • {allocation.durationWeeks || 2} weeks
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-blue-600">
+                                    Daily: {formatTime(allocation.startTime)} - {formatTime(allocation.endTime)}
+                                  </span>
+                                  <span className="text-muted-foreground">
+                                    ({Math.floor(allocation.duration / 60)}h {allocation.duration % 60}m per day)
                                   </span>
                                 </div>
                                 
-                                <div className="flex items-center gap-4 text-muted-foreground">
-                                  <span>Duration: {Math.floor(allocation.duration / 60)}h {allocation.duration % 60}m</span>
+                                <div className="flex items-center gap-4 text-muted-foreground mt-1">
                                   {allocation.classroom?.location && (
                                     <span>Location: {allocation.classroom.location}</span>
                                   )}
@@ -401,6 +580,18 @@ export default function InstructorCourseDetailPage() {
         designer={(user?.firstName && user?.lastName) ? `${user.firstName} ${user.lastName}` : "Designer"}
         courses={courses}
         courseId={courseId}
+      />
+
+      <EditLessonModal
+        isOpen={isEditLessonModalOpen}
+        onClose={() => {
+          setIsEditLessonModalOpen(false)
+          setEditingLesson(null)
+        }}
+        onSubmit={handleEditLesson}
+        lesson={editingLesson}
+        designer={(user?.firstName && user?.lastName) ? `${user.firstName} ${user.lastName}` : "Designer"}
+        courses={courses}
       />
     </div>
   )

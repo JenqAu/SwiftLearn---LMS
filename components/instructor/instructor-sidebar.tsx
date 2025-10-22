@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { BookOpen, LogOut, GraduationCap, Users, FileText, Settings, UsersRound, BarChart3 } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
-import { useRouter } from "next/navigation"
+import { useRouter, usePathname } from "next/navigation"
 
 interface InstructorSidebarProps {
   activeTab: string
@@ -23,6 +23,18 @@ const sidebarItems = [
 export function InstructorSidebar({ activeTab, onTabChange }: InstructorSidebarProps) {
   const { logout } = useAuth()
   const router = useRouter()
+  const pathname = usePathname()
+
+  // Determine active tab based on current path
+  const getActiveTab = () => {
+    if (pathname === "/instructor/student") return "student"
+    if (pathname === "/instructor/dashboard") {
+      return activeTab
+    }
+    return activeTab
+  }
+
+  const currentActiveTab = getActiveTab()
 
   const handleLogout = () => {
     logout()
@@ -47,11 +59,16 @@ export function InstructorSidebar({ activeTab, onTabChange }: InstructorSidebarP
         router.push("/instructor/student")
         break
       case "report":
+        // For now, navigate to dashboard with report tab
         router.push("/instructor/dashboard?tab=report")
         break
       case "settings":
-        // Settings page not implemented yet
+        // For now, navigate to dashboard with settings tab
+        router.push("/instructor/dashboard?tab=settings")
         break
+      default:
+        // For tabs handled within the current page, use onTabChange
+        onTabChange(tabId)
     }
   }
 
@@ -76,7 +93,7 @@ export function InstructorSidebar({ activeTab, onTabChange }: InstructorSidebarP
             return (
               <Button
                 key={item.id}
-                variant={activeTab === item.id ? "secondary" : "ghost"}
+                variant={currentActiveTab === item.id ? "secondary" : "ghost"}
                 className="w-full justify-start"
                 onClick={() => handleNavigation(item.id)}
               >
