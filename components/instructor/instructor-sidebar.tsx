@@ -30,17 +30,28 @@ export function InstructorSidebar({ activeTab, onTabChange }: InstructorSidebarP
   }
 
   const handleNavigation = (tabId: string) => {
-    // Handle navigation for special tabs
+    onTabChange(tabId)
+    
+    // Navigate to the appropriate page
     switch (tabId) {
+      case "my-courses":
+        router.push("/instructor/dashboard?tab=my-courses")
+        break
+      case "my-lessons":
+        router.push("/instructor/dashboard?tab=my-lessons")
+        break
+      case "my-classrooms":
+        router.push("/instructor/dashboard?tab=my-classrooms")
+        break
       case "student":
         router.push("/instructor/student")
         break
       case "report":
-        // Placeholder for report page
-        onTabChange(tabId)
+        router.push("/instructor/dashboard?tab=report")
         break
-      default:
-        onTabChange(tabId)
+      case "settings":
+        // Settings page not implemented yet
+        break
     }
   }
 

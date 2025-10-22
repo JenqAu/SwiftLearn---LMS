@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import { BookOpen, User, Settings, LogOut, GraduationCap, MapPin, FileText, UsersRound, BarChart3 } from "lucide-react"
+import { BookOpen, User, Settings, LogOut, GraduationCap, MapPin, FileText, BarChart3, UsersRound } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { useRouter } from "next/navigation"
 
@@ -31,7 +31,7 @@ export function StudentSidebar({ activeTab, onTabChange }: StudentSidebarProps) 
     // Navigate to the appropriate page
     switch (tabId) {
       case "my-courses":
-        router.push("/student/dashboard")
+        router.push("/student/dashboard?tab=my-courses")
         break
       case "my-lessons":
         router.push("/student/lessons")
@@ -43,7 +43,7 @@ export function StudentSidebar({ activeTab, onTabChange }: StudentSidebarProps) 
         router.push("/student/student")
         break
       case "report":
-        // Report page not implemented yet
+        router.push("/student/dashboard?tab=report")
         break
       case "profile":
         // Profile page not implemented yet
