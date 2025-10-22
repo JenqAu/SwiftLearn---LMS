@@ -14,14 +14,14 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { useTheme } from "@/components/theme-provider"
-import { BarChart3, Settings } from "lucide-react"
+import { BarChart3, Settings as SettingsIcon } from "lucide-react"
 
 function InstructorDashboardContent() {
   const { user } = useAuth()
   const searchParams = useSearchParams()
   const [activeTab, setActiveTab] = useState("my-courses")
 
-  const SettingsComponent = () => {
+  const Settings = () => {
     const { backgroundTheme, setBackgroundTheme } = useTheme()
     const [selectedBackground, setSelectedBackground] = useState(backgroundTheme)
 
@@ -104,15 +104,15 @@ function InstructorDashboardContent() {
           {activeTab === "my-courses" && <MyCourses />}
           {activeTab === "my-lessons" && <MyLessons />}
           {activeTab === "my-classrooms" && <MyClassrooms />}
-          {activeTab === "settings" && <SettingsComponent />}
           {activeTab === "report" && (
             <Card>
               <CardContent className="py-8 text-center">
-                <BarChart3 className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                <SettingsIcon className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
                 <p className="text-muted-foreground">Reports feature coming soon...</p>
               </CardContent>
             </Card>
           )}
+          {activeTab === "settings" && <Settings />}
         </div>
       </div>
     </div>
